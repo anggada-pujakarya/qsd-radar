@@ -91,7 +91,7 @@ def kpis(st: Store, brand: str) -> dict:
     for r in C.PLACES:
         days, before = last_days(7), last_days(14)[:7]
         a, b = total(st, r, brand, days, "news"), total(st, r, brand, before, "news")
-        full = all(st.daily(r, brand, d, "news") is not None for d in days + before)
+        full = all(st.daily(r, brand, d, "news") is not None and st.on_time(d) for d in days + before)
         here = [x for x in this if x["r"] == r]
         week[r] = {"mentions": a, "before": b if full else None, **tally(here, brand), **extra(here, [x for x in prev if x["r"] == r], whole[r])}
     return {"regions": week, "all": tally(this, brand), **extra(this, prev, all(whole.values()))}

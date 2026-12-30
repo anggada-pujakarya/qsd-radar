@@ -287,6 +287,20 @@ class Places(unittest.TestCase):
             del self.st.d["counts"][day]["id"]["snapdragon"]
             self.assertEqual(due(), [day])
 
+    def test_days_counted_late_are_never_compared(self):
+        """Google returns fewer headlines for older days. Two weeks filled in at once showed a rise of 95% that never happened."""
+        days = R.last_days(14)
+        for i, d in enumerate(days):
+            self.st.d["counts"][d] = {"id": {"snapdragon": 20 if i < 7 else 50}, "global": {"snapdragon": 50}}
+            self.st.d["counted"][d] = f"{days[-1]}T18:00:00Z"
+        self.assertEqual([self.st.on_time(d) for d in days], [False] * 11 + [True] * 3)
+        self.assertIsNone(R.kpis(self.st, "snapdragon")["regions"]["id"]["before"])
+        self.assertIsNone(self.st.usual("id", "snapdragon", days))
+        for d in days:
+            self.st.d["counted"][d] = f"{d}T18:00:00Z"
+        self.assertEqual(R.kpis(self.st, "snapdragon")["regions"]["id"]["before"], 140)
+        self.assertEqual(self.st.usual("id", "snapdragon", days), 35)
+
     def test_a_wib_day_needs_two_google_days(self):
         def search(query, edition, day="", recent=""):
             hours = {"2026-12-29": ("2026-12-29T16:00:00Z", "2026-12-29T18:00:00Z", "2026-12-30T08:00:00Z"), "2026-12-30": ("2026-12-30T08:00:00Z", "2026-12-30T16:00:00Z", "2026-12-30T18:00:00Z")}.get(day, ())

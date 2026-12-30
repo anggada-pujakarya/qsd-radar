@@ -204,8 +204,13 @@ class Store:
         v = self.d["counts"].get(day, {}).get(region, {}).get(key)
         return None if v is None else abs(v)
 
+    def on_time(self, day: str) -> bool:
+        """Counted within three days. Google gives fewer usable headlines for older days, so a day counted late looks quieter than it was and is never compared."""
+        end = datetime.fromisoformat(day).replace(tzinfo=WIB) + timedelta(days=4)
+        return "" < self.d["counted"].get(day, "") <= iso(end)
+
     def usual(self, region: str, key: str, days: list[str], basis: str = "news") -> float | None:
-        v = [x for x in (self.daily(region, key, d, basis) for d in days) if x is not None]
+        v = [x for x in (self.daily(region, key, d, basis) for d in days if basis != "news" or self.on_time(d)) if x is not None]
         return statistics.median(v) if len(v) >= 7 else None
 
     # --- housekeeping ---
