@@ -17,6 +17,7 @@ from . import classify as K
 from . import config as C
 from . import fetch as F
 from . import rollup as R
+from . import translate
 from .store import Store, iso, now, pack, unpack
 
 T0 = time.time()
@@ -215,7 +216,10 @@ def run(args) -> dict:
 
     today = F.wib_day(iso(now()))
     pay = {b: R.brand_payload(st, b) for b in C.BRANDS}
-    rivals = R.competitors(st)
+    rivals, sponsors, leaks = R.competitors(st), R.partners(st), R.signals(st)
+    shown, memory = {**pay, "competitors": rivals, "partners": sponsors, "signals": leaks}, st.d.setdefault("translations", {})
+    translated = translate.run(memory, shown, min(time.time() + 9 * 60, T0 + 20 * 60), log)
+    translate.fill(memory, shown)
     if st.d["bulletins"].get("day") != today or args.fresh:
         moves = {b: [m["t"] for x in rivals["list"] if b in x["groups"] for m in x["moves"][:2]] for b in C.BRANDS}
         st.d["bulletins"].update(latest={b: bulletin.write(pay[b], moves[b]) for b in C.BRANDS}, day=today)
@@ -235,7 +239,7 @@ def run(args) -> dict:
             log(f"Weekly report {week['id']}: {len(files)} PDF files")
     st.prune()
 
-    payloads = {**pay, **{f"home_{b}": R.home_payload(pay[b]) for b in C.BRANDS}, "competitors": rivals, "partners": R.partners(st), "signals": R.signals(st),
+    payloads = {**pay, **{f"home_{b}": R.home_payload(pay[b]) for b in C.BRANDS}, "competitors": rivals, "partners": sponsors, "signals": leaks,
                 "meta": {"at": iso(now()), "version": C.VERSION, "ai": ai.on(), "stories": len(st.d["articles"]), "since": st.d["first"],
                          "sources": [{k: s[k] for k in ("name", "ok", "n")} for s in status],
                          "weeks": [{k: w[k] for k in ("id", "from", "to", "files")} for w in st.d["bulletins"]["weeks"].values()]}}
@@ -245,7 +249,7 @@ def run(args) -> dict:
                               "\n".join(pay[b]["bulletin"]["text"]["en"]["points"]), pay[b]["bulletin"]["text"]["en"]["watch"]] for b in C.BRANDS]
     for a in raised:
         a.pop("new", None)
-    entry = {"at": iso(now()), "new": len(st.new), "failed": [s["name"] for s in status if not s["ok"]], "seconds": round(time.time() - T0), "ai": read, "corrected": fixed}
+    entry = {"at": iso(now()), "new": len(st.new), "failed": [s["name"] for s in status if not s["ok"]], "seconds": round(time.time() - T0), "ai": read, "translated": translated["done"], "waiting": translated["left"], "corrected": fixed}
     if local:
         (local / "state.json").write_text(pack(st.d))
         for k, v in payloads.items():

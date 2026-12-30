@@ -17,6 +17,10 @@ object Links {
         try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: ActivityNotFoundException) { /* no browser */ }
     }
 
+    /** For the few headlines whose translation did not pass the checks. */
+    fun translate(context: Context, text: String, lang: Lang) =
+        open(context, "https://translate.google.com/?sl=auto&tl=${if (lang == Lang.ZH) "zh-CN" else lang.key}&op=translate&text=${Uri.encode(text)}")
+
     fun share(context: Context, text: String) =
         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 

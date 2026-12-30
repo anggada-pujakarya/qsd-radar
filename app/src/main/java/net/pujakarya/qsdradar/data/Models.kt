@@ -33,7 +33,7 @@ val BRANDS = listOf("snapdragon", "qualcomm", "dragonwing")
     val mk: String = "",
 )
 @Serializable data class AsiaWatch(val news: List<Story> = emptyList())
-@Serializable data class Alert(val id: String = "", val at: String = "", val b: String = "", val level: String = "", val title: Tri = Tri(), val text: String = "", val url: String = "")
+@Serializable data class Alert(val id: String = "", val at: String = "", val b: String = "", val level: String = "", val title: Tri = Tri(), val text: String = "", val url: String = "", val tt: Tri? = null)
 @Serializable data class BulletinText(val headline: String = "", val points: List<String> = emptyList(), val watch: String = "")
 @Serializable data class Bulletin(val at: String = "", val by: String = "", val text: Map<String, BulletinText> = emptyMap())
 

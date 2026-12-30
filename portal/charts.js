@@ -1,5 +1,5 @@
 // Charts drawn as plain SVG at their real width, so text never stretches. Data stays readable without color: every chart has labels and a table.
-import { t, html, word, num, pct, shortDay, mood, NAME, HUE, BRANDS } from './core.js';
+import { t, html, word, num, pct, shortDay, mood, NAME, HUE, BRANDS, said } from './core.js';
 
 const GOOD = '#0B8F7D', BAD = '#D9730D', REST = '#A9B6CB', GRID = '#E3EAF4';
 const plots = new Map();
@@ -116,7 +116,7 @@ export function radar(homes) {
   const dots = list.flatMap((b, k) => (homes[b].blips || []).map((a, i, all) => {
     const ang = sector * k + sector * (i + 0.5) / all.length - 90 + ((parseInt(a.id.slice(0, 4), 16) % 9) - 4), r = ring((Date.now() - Date.parse(a.d)) / 864e5), rad = ang * Math.PI / 180;
     const x = C + r * Math.cos(rad), y = C + r * Math.sin(rad), size = 4 + Math.min(5, 1.8 * Math.sqrt((a.n || 1) - 1) + (a.sn ? 1 : 0));
-    return `<a href="${e(a.u)}" target="_blank" rel="noopener noreferrer" class="blip" data-tip="${NAME[b]} · ${mood(a.sn)}&#10;${e(a.t)}&#10;${e(a.s)}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="13" fill="transparent"/><circle class="ping" style="animation-delay:${(((ang + 90 + 360) % 360) / 60).toFixed(2)}s;transform-origin:${x.toFixed(1)}px ${y.toFixed(1)}px" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${size.toFixed(1)}" fill="${HUE[b]}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${size.toFixed(1)}" fill="${HUE[b]}" stroke="#fff" stroke-width="2"/></a>`;
+    return `<a href="${e(a.u)}" target="_blank" rel="noopener noreferrer" class="blip" data-tip="${NAME[b]} · ${mood(a.sn)}&#10;${e(said(a))}&#10;${e(a.s)}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="13" fill="transparent"/><circle class="ping" style="animation-delay:${(((ang + 90 + 360) % 360) / 60).toFixed(2)}s;transform-origin:${x.toFixed(1)}px ${y.toFixed(1)}px" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${size.toFixed(1)}" fill="${HUE[b]}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${size.toFixed(1)}" fill="${HUE[b]}" stroke="#fff" stroke-width="2"/></a>`;
   })).join('');
   const lines = list.length > 1 ? list.map((_, k) => { const r = (sector * k - 90) * Math.PI / 180; return `<line x1="${C + 24 * Math.cos(r)}" y1="${C + 24 * Math.sin(r)}" x2="${C + 168 * Math.cos(r)}" y2="${C + 168 * Math.sin(r)}" stroke="#D3DEEE"/>`; }).join('') : '';
   const svg = `<svg viewBox="0 0 360 360" role="img" aria-label="${e(t('Radar of this week\'s stories', 'Radar berita pekan ini', '本周新闻雷达'))}"><circle cx="180" cy="180" r="168" fill="#F6F9FE" stroke="#D3DEEE"/><circle cx="180" cy="180" r="110" fill="none" stroke="#D3DEEE"/><circle cx="180" cy="180" r="60" fill="none" stroke="#D3DEEE"/>${lines}

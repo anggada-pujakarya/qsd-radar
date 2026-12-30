@@ -61,17 +61,20 @@ def parallel(fn, jobs: list, workers: int = 6) -> list:
         return list(ex.map(run, jobs))
 
 
-def when(s: str) -> str:
-    """Any feed date as ISO UTC, or ''."""
+def when(s: str, hours: float = 0) -> str:
+    """Any feed date as ISO UTC, or ''. `hours` is the local time zone, for dates that don't name one."""
     s = re.sub(r"\b(?:GMT|UTC)\s*([+-])(\d{1,2})(?::?00)?$", lambda m: f"{m[1]}{int(m[2]):02d}00", (s or "").strip())  # "GMT+7"
     try:
         d = parsedate_to_datetime(s)
     except (TypeError, ValueError):
         try:
-            d = datetime.fromisoformat(s.replace("Z", "+00:00"))
+            d = datetime.fromisoformat(re.sub(r"\s+", " ", s).replace("Z", "+00:00"))
         except ValueError:
-            return ""
-    d = d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+            try:
+                d = datetime.strptime(s, "%m/%d/%Y %I:%M:%S %p")
+            except ValueError:
+                return ""
+    d = d if d.tzinfo else d.replace(tzinfo=timezone(timedelta(hours=hours)))
     return d.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -83,7 +86,7 @@ def _tag(e) -> str:
     return e.tag.rsplit("}", 1)[-1]
 
 
-def parse_feed(content: bytes) -> list[dict]:
+def parse_feed(content: bytes, hours: float = 0) -> list[dict]:
     """RSS or Atom, read with the standard library."""
     try:
         root = ET.fromstring(content)
@@ -105,7 +108,7 @@ def parse_feed(content: bytes) -> list[dict]:
                 f["source_url"] = c.get("url") or ""
         body = f.get("description") or f.get("summary") or ""
         out.append({"title": clean(html.unescape(f.get("title", ""))), "url": link, "text": clean(html.unescape(body))[:400],
-                    "at": when(f.get("pubDate") or f.get("published") or f.get("updated") or f.get("date") or ""),
+                    "at": when(f.get("pubDate") or f.get("published") or f.get("updated") or f.get("date") or "", hours),
                     "source": f.get("source", ""), "source_url": f.get("source_url", "")})
     return [x for x in out if x["title"] and x["url"]]
 
@@ -133,7 +136,7 @@ def google_news(query: str, edition: str, day: str = "", recent: str = "") -> li
 
 
 def feed(name: str, url: str, region: str) -> list[dict]:
-    home, items = urllib.parse.urlparse(url).netloc.lower(), parse_feed(get(url, tries=2, timeout=45).content)
+    home, items = urllib.parse.urlparse(url).netloc.lower(), parse_feed(get(url, tries=2, timeout=45).content, C.LOCAL_HOURS.get(region, 0))
     # Dates in the future mean the feed writes its own local time without saying so.
     if region in C.LOCAL_HOURS and max((x["at"] for x in items), default="") > (datetime.now(timezone.utc) + timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%M:%SZ"):
         for x in items:

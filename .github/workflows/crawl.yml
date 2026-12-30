@@ -26,7 +26,7 @@ concurrency:
 jobs:
   crawl:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     env:
       ENGINE_URL: ${{ vars.ENGINE_URL }}
       CRAWLER_KEY: ${{ secrets.CRAWLER_KEY }}

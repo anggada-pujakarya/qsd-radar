@@ -31,6 +31,12 @@ fun tr(en: String, id: String, zh: String): String = LocalLang.current.pick(en, 
 
 fun Tri.text(lang: Lang): String = lang.pick(en, id, zh).ifBlank { en }
 
+/** The translation of a text from outside, or null when there is none in this language (yet). */
+fun Tri?.exact(lang: Lang): String? = this?.let { lang.pick(it.en, it.id, it.zh) }?.takeIf { it.isNotBlank() }
+
+/** "vi" is Vietnamese, Vietnam or 越南语, depending on the reader's language. */
+fun languageName(code: String, lang: Lang): String = Locale.forLanguageTag(code).getDisplayLanguage(Locale.forLanguageTag(lang.key)).replaceFirstChar { it.uppercase() }
+
 /** Fixed words that come from the crawler or the Sheet. */
 object Words {
     private val all = mapOf(

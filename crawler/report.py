@@ -96,7 +96,7 @@ def link(u: str, text: str) -> str:
 
 def story(a: dict, i: int, why: bool = True) -> str:
     lang, dot = LANGS[i], {1: "#0B8F7D", -1: "#D9730D"}.get(a.get("sn"), "#A9B6CB")
-    title = (a.get("tt") or {}).get(lang) if a["l"] != lang else ""
+    title = (a.get("tt") or {}).get(lang)
     note = f'<p class="why"><b>{T["why"][i]}</b> {e(a["why"].get(lang) or a["why"].get("en"))}</p>' if why and a.get("why") else ""
     label = T["good" if a.get("sn", 0) > 0 else "bad" if a.get("sn", 0) < 0 else "neu"][i]
     return f'<div class="st">{link(a["u"], title or a["t"])}{note}<small><i class="dot" style="background:{dot}"></i>{label} · {e(a["s"])} · {nice(a["d"], i)}</small></div>'
@@ -119,7 +119,7 @@ def brand_pages(p: dict, rivals: dict, events: list, week: dict, i: int) -> str:
     one = (f'<section class="page" style="--c:{HUE[b]}">{head(b, week, i)}<div class="figs">{figs}</div><h2>{T["bulletin"][i]}</h2><p class="lead">{e(x["headline"])}</p><ul class="pts">'
            + "".join(f"<li>{e(q)}</li>" for q in x["points"]) + f'</ul>{watch}<h2>{T["sov"][i]}</h2><div class="two"><div><h3>{"印尼" if i == 2 else "Indonesia"}</h3>{bars(p["sov"]["id"]["d7"], b, i)}</div><div><h3>{"全球" if i == 2 else "Global"}</h3>{bars(p["sov"]["global"]["d7"], b, i)}</div></div>'
            f'<h2>{T["mood"][i]}</h2>{mood(k["all"], i)}<h2>{T["top"][i]}</h2>{"".join(story(a, i) for a in p["top"][:3]) or T["none"][i]}{foot}</section>')
-    said = sorted([(o["at"], o["title"], o["url"], o["channel"]) for o in p["official"] + p["videos"]], reverse=True)[:7]
+    said = sorted([(o["at"], (o.get("tt") or {}).get(lang) or o["title"], o["url"], o["channel"]) for o in p["official"] + p["videos"]], reverse=True)[:7]
     moves = [(q["name"], m) for q in rivals["list"] if b in q["groups"] for m in q["moves"][:1]][:5]
     mine = [v for v in events if v.get("Brand") in (C.BRAND_NAMES[b], "All") and (v.get("Ends") or v.get("Starts", "")) >= week["to"]]
     mine = sorted(mine, key=lambda v: v["Starts"])[:4]

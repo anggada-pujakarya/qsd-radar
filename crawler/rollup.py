@@ -149,7 +149,7 @@ def item(a: dict, key: str = "") -> dict:
         by = a.get("by", {}).get(key)
         if by:
             out["by"] = by
-    for f in ("tt", "sm", "why", "views", "points", "comments", "pt", "p", "b", "x", "thumb"):
+    for f in ("sm", "why", "views", "points", "comments", "pt", "p", "b", "x", "thumb"):
         if a.get(f):
             out[f] = a[f]
     return out
@@ -245,7 +245,7 @@ def blips(items: list[dict]) -> list[dict]:
         if a["k"] == "news" and a["d"] >= iso(now() - timedelta(days=7)):
             by.setdefault(wib_day(a["d"]), []).append(a)
     best = [a for v in by.values() for a in sorted(v, key=lambda a: (-a["n"], a["tr"], -abs(a["sn"])))[:3 if len(by) > 3 else 5]]
-    return [{f: a[f] for f in ("id", "t", "u", "s", "d", "n", "sn")} for a in best]
+    return [{f: a[f] for f in ("id", "t", "tt", "l", "u", "s", "d", "n", "sn") if f in a} for a in best]
 
 
 def home_payload(p: dict) -> dict:

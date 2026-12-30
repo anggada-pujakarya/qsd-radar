@@ -61,6 +61,8 @@ import net.pujakarya.qsdradar.ui.components.ScreenHeader
 import net.pujakarya.qsdradar.ui.components.SectionCard
 import net.pujakarya.qsdradar.ui.components.SectionTitle
 import net.pujakarya.qsdradar.ui.components.TwoPane
+import net.pujakarya.qsdradar.ui.exact
+import net.pujakarya.qsdradar.ui.languageName
 import net.pujakarya.qsdradar.ui.text
 import net.pujakarya.qsdradar.ui.theme.Ink
 import net.pujakarya.qsdradar.ui.theme.hue
@@ -82,7 +84,7 @@ fun NewsScreen(state: UiState, vm: AppViewModel, expanded: Boolean) {
     val hits = remember(sec, f) {
         (if (f.region == "asia") sec?.asia?.news else sec?.news).orEmpty().filter { a ->
             (f.region.isEmpty() || a.r == f.region) && (f.mood == null || a.sn == f.mood) && (f.status.isEmpty() || a.st == f.status) &&
-                (f.query.isBlank() || (a.t + " " + a.s + " " + (a.tt?.en ?: "") + (a.tt?.id ?: "")).contains(f.query.trim(), ignoreCase = true))
+                (f.query.isBlank() || (a.t + " " + a.s + " " + (a.tt?.en ?: "") + (a.tt?.id ?: "") + (a.tt?.zh ?: "")).contains(f.query.trim(), ignoreCase = true))
         }
     }
     Column(Modifier.fillMaxSize()) {
@@ -140,7 +142,8 @@ private fun StoryCard(a: Story, busy: String?, vm: AppViewModel) {
     val lang = LocalLang.current
     val ctx = LocalContext.current
     var open by rememberSaveable(a.id) { mutableStateOf(false) }
-    val own = a.tt?.text(lang)?.takeIf { it.isNotBlank() && a.l != lang.key }
+    val own = a.tt.exact(lang)
+    val foreign = a.l.isNotBlank() && a.l != lang.key
     SectionCard {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Pill(moodName(a.sn), if (a.sn > 0) Color(0xFFDDF3EF) else if (a.sn < 0) Ink.WarnBack else Ink.Quiet, if (a.sn > 0) Ink.GoodText else if (a.sn < 0) Ink.BadText else Ink.Second)
@@ -148,13 +151,14 @@ private fun StoryCard(a: Story, busy: String?, vm: AppViewModel) {
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { Links.open(ctx, a.u) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(own ?: a.t, style = MaterialTheme.typography.titleSmall, color = Ink.Text)
-            if (own != null) Text(a.t, style = MaterialTheme.typography.bodySmall, color = Ink.Soft)
+            if (own != null && foreign) Text(tr("Original", "Asli", "原文") + " (${languageName(a.l, lang)}): ${a.t}", style = MaterialTheme.typography.bodySmall, color = Ink.Soft)
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 listOfNotNull(a.s, Fmt.ago(a.d, lang), if (a.n > 1) tr("In ${a.n} Media", "Di ${a.n} Media", "${a.n} 家媒体") else null, if (a.by == "admin") tr("Checked By Admin", "Dicek Admin", "管理员已核对") else null).joinToString(" · "),
                 Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = Ink.Soft,
             )
+            if (own == null && foreign) TextButton({ Links.translate(ctx, a.t, lang) }) { Text(tr("Translate", "Terjemahkan", "翻译")) }
             TextButton({ open = !open }) { Text(if (open) tr("Close", "Tutup", "关闭") else tr("Correct", "Koreksi", "更正")) }
         }
         if (open) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

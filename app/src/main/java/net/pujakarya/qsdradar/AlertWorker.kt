@@ -24,6 +24,7 @@ import net.pujakarya.qsdradar.data.Home
 import net.pujakarya.qsdradar.data.Prefs
 import net.pujakarya.qsdradar.ui.Lang
 import net.pujakarya.qsdradar.ui.pick
+import net.pujakarya.qsdradar.ui.exact
 import net.pujakarya.qsdradar.ui.text
 import java.util.concurrent.TimeUnit
 
@@ -54,8 +55,8 @@ class AlertWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         c.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, lang.pick("Alerts", "Peringatan", "提醒"), NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE)
         alerts.forEach { a ->
-            val n = NotificationCompat.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_alert).setColor(0xFF0B1B3A.toInt()).setContentTitle(a.title.text(lang)).setContentText(a.text)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(a.text)).setContentIntent(open).setAutoCancel(true).build()
+            val n = NotificationCompat.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_alert).setColor(0xFF0B1B3A.toInt()).setContentTitle(a.title.text(lang)).setContentText(a.tt.exact(lang) ?: a.text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(a.tt.exact(lang) ?: a.text)).setContentIntent(open).setAutoCancel(true).build()
             try { NotificationManagerCompat.from(c).notify(a.id.hashCode(), n) } catch (_: SecurityException) { /* permission taken back a moment ago */ }
         }
     }

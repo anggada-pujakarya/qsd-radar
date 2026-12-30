@@ -82,6 +82,7 @@ Then **Settings → Pages → Source: GitHub Actions**.
   the radar and is complete after a week.
 - **Instagram, TikTok, X and marketplaces** do not allow free automatic reading. Log important posts by hand.
 - **Gemini's free tier** may use what it receives to improve Google's products. Only public headlines are sent, never names or passcodes.
+- **Translations** are shown only when their numbers, brands and model names match the original (`crawler/translate.py`). A headline still waiting, or refused by the checks, keeps its own language and gets a link to a translator.
 
 ## Development
 

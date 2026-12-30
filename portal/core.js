@@ -24,6 +24,13 @@ const put = v => (v instanceof Html ? v.s : Array.isArray(v) ? v.map(put).join('
 export const html = (parts, ...vals) => new Html(parts.reduce((o, p, i) => o + put(vals[i - 1]) + p));
 export const url = u => (/^https:\/\//.test(String(u)) ? u : '#');
 
+/* Texts from outside. `tt` and `tx` hold translations of the title and the text; what the checks refused stays in its own language. */
+export const said = (o, field = 't', into = 'tt') => (o[into] && o[into][S.lang]) || o[field] || '';
+export function langName(code) {
+  try { const n = new Intl.DisplayNames([LOC()], { type: 'language' }).of(code); return n[0].toUpperCase() + n.slice(1); } catch { return String(code || '').toUpperCase(); }
+}
+export const translator = text => `https://translate.google.com/?sl=auto&tl=${S.lang === 'zh' ? 'zh-CN' : S.lang}&op=translate&text=${encodeURIComponent(text)}`;
+
 /* Numbers and dates, the way each language writes them. Missing is shown as a dash, never as zero. */
 const LOC = () => ({ en: 'en-US', id: 'id-ID', zh: 'zh-CN' })[S.lang];
 const isNum = v => typeof v === 'number' && Number.isFinite(v);

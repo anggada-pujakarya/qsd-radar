@@ -51,6 +51,7 @@ import net.pujakarya.qsdradar.ui.components.ScreenHeader
 import net.pujakarya.qsdradar.ui.components.SectionCard
 import net.pujakarya.qsdradar.ui.components.SectionTitle
 import net.pujakarya.qsdradar.ui.components.TwoPane
+import net.pujakarya.qsdradar.ui.exact
 import net.pujakarya.qsdradar.ui.text
 import net.pujakarya.qsdradar.ui.theme.Ink
 import net.pujakarya.qsdradar.ui.theme.hue
@@ -141,7 +142,7 @@ private fun AlertsCard(state: UiState) {
                 Column(Modifier.padding(top = 6.dp)) { Dot(hue(a.b)) }
                 Column {
                     Text(a.title.text(lang), style = MaterialTheme.typography.titleSmall, color = Ink.Text)
-                    if (a.text.isNotBlank()) Text(a.text, style = MaterialTheme.typography.bodyMedium, color = Ink.Second)
+                    if (a.text.isNotBlank()) Text(a.tt.exact(lang) ?: a.text, style = MaterialTheme.typography.bodyMedium, color = Ink.Second)
                     Text(Fmt.ago(a.at, lang), style = MaterialTheme.typography.bodySmall, color = Ink.Soft)
                 }
             }

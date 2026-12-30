@@ -108,6 +108,8 @@ class AsiaWatch(unittest.TestCase):
     def test_feed_dates(self):
         self.assertEqual(F.when("Wed, 30 Dec 2026 19:52:00 GMT+7"), "2026-12-30T12:52:00Z")
         self.assertEqual(F.when("Wed, 30 Dec 2026 19:52:00 GMT"), "2026-12-30T19:52:00Z")
+        self.assertEqual(F.when("12/30/2026 3:39:00 PM", 7), "2026-12-30T08:39:00Z")
+        self.assertEqual(F.when("2026-12-30  07:12:51", 8), "2026-12-29T23:12:51Z")
 
     def test_moods(self):
         for t, v in (("高通股价暴跌", -1), ("骁龙跑分创新高", 1), ("Qualcomm bị kiện vì bằng sáng chế", -1), ("骁龙8 Gen 6 手机发布", 0)):
