@@ -16,7 +16,17 @@ val BRANDS = listOf("snapdragon", "qualcomm", "dragonwing")
 @Serializable data class Me(val id: String = "", val name: String = "", val role: String = "", val sections: List<String> = emptyList())
 @Serializable data class SignInAnswer(val token: String = "", val me: Me = Me())
 
-@Serializable data class RegionCount(val mentions: Int? = null, val before: Int? = null, val net: Int? = null)
+/** Indonesia ("id") and other countries ("global") are told apart everywhere and never added together. */
+val PLACES = listOf("id", "global")
+
+@Serializable data class RegionCount(
+    val mentions: Int? = null, val before: Int? = null, val n: Int = 0, val pos: Int = 0, val neu: Int = 0, val neg: Int = 0, val net: Int? = null,
+    @SerialName("prev_net") val prevNet: Int? = null, val rumours: Int? = null, val sources: Int? = null,
+) {
+    val mood get() = Mood(n, pos, neu, neg, net)
+    /** Fewer than three headlines are too few for a figure. */
+    val fair get() = net.takeIf { n > 2 }
+}
 @Serializable data class Mood(val n: Int = 0, val pos: Int = 0, val neu: Int = 0, val neg: Int = 0, val net: Int? = null)
 @Serializable data class Kpi(val regions: Map<String, RegionCount> = emptyMap(), val all: Mood = Mood(), @SerialName("prev_net") val prevNet: Int? = null, val rumours: Int = 0, val sources: Int = 0)
 
@@ -25,7 +35,9 @@ val BRANDS = listOf("snapdragon", "qualcomm", "dragonwing")
     fun of(brand: String): Double? = if (total > 0) rows.firstOrNull { it.k == brand }?.share else null
 }
 @Serializable data class ShareSpan(val d7: Share = Share())
-@Serializable data class SectionShare(val id: ShareSpan = ShareSpan(), val global: ShareSpan = ShareSpan())
+@Serializable data class SectionShare(val id: ShareSpan = ShareSpan(), val global: ShareSpan = ShareSpan()) {
+    fun of(place: String): Share = (if (place == "id") id else global).d7
+}
 
 @Serializable data class Story(
     val id: String = "", val t: String = "", val u: String = "", val s: String = "", val d: String = "", val r: String = "", val l: String = "",
@@ -33,18 +45,22 @@ val BRANDS = listOf("snapdragon", "qualcomm", "dragonwing")
     val mk: String = "",
 )
 @Serializable data class AsiaWatch(val news: List<Story> = emptyList())
-@Serializable data class Alert(val id: String = "", val at: String = "", val b: String = "", val level: String = "", val title: Tri = Tri(), val text: String = "", val url: String = "", val tt: Tri? = null)
+@Serializable data class Alert(val id: String = "", val at: String = "", val b: String = "", val level: String = "", val title: Tri = Tri(), val text: String = "", val url: String = "", val tt: Tri? = null, val r: String = "") {
+    /** Older alerts carry the place only as a word. */
+    fun place(): String = when { r in PLACES -> r; text == "Indonesia" -> "id"; text == "Global" || text == "Other Countries" -> "global"; else -> "" }
+}
 @Serializable data class BulletinText(val headline: String = "", val points: List<String> = emptyList(), val watch: String = "")
 @Serializable data class Bulletin(val at: String = "", val by: String = "", val text: Map<String, BulletinText> = emptyMap())
 
-@Serializable data class BrandHome(val kpi: Kpi = Kpi(), val top: List<Story> = emptyList(), val alerts: List<Alert> = emptyList(), val bulletin: Bulletin? = null, val sov: Map<String, Share> = emptyMap())
+@Serializable data class Place(val top: List<Story> = emptyList(), val bulletin: Bulletin? = null)
+@Serializable data class BrandHome(val kpi: Kpi = Kpi(), val top: List<Story> = emptyList(), val alerts: List<Alert> = emptyList(), val bulletin: Bulletin? = null, val sov: Map<String, Share> = emptyMap(), val places: Map<String, Place> = emptyMap())
 @Serializable data class Meta(val at: String = "", val ai: Boolean = false, val stories: Int = 0)
 @Serializable data class Event(
     @SerialName("Event") val name: String = "", @SerialName("Brand") val brand: String = "", @SerialName("Starts") val starts: String = "", @SerialName("Ends") val ends: String = "",
     @SerialName("Place") val place: String = "", @SerialName("Link") val link: String = "", @SerialName("Status") val status: String = "",
 )
 @Serializable data class Home(val me: Me = Me(), val meta: Meta? = null, val brands: Map<String, BrandHome?> = emptyMap(), val events: List<Event> = emptyList())
-@Serializable data class Section(val kpi: Kpi = Kpi(), val sov: SectionShare = SectionShare(), val news: List<Story> = emptyList(), val asia: AsiaWatch? = null)
+@Serializable data class Section(val kpi: Kpi = Kpi(), val sov: SectionShare = SectionShare(), val news: List<Story> = emptyList(), val asia: AsiaWatch? = null, val places: Map<String, Place> = emptyMap())
 @Serializable data class SectionAnswer(val data: Section? = null)
 
 @Serializable data class Access(

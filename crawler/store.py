@@ -71,8 +71,10 @@ class Store:
         if not brands and not partners and not (rivals and K.tier(host) <= 2):
             return ""
         i, arts, edition = K.article_id(title, host), self.d["articles"], x.get("edition", "")
-        region = region_of(title, host, edition)
+        region = "id" if kind == "video" and edition == "id" else region_of(title, host, edition)  # a reviewer belongs to their own country, whatever language the title is in
         if i in arts:
+            if kind == "video":
+                arts[i]["r"] = region
             if arts[i]["r"] == "asia" and region != "asia":  # the worldwide edition carries it too
                 arts[i]["r"] = region
             if x.get("pr"):
@@ -98,12 +100,15 @@ class Store:
     def cluster(self) -> None:
         """Group headlines that tell the same story within three days; the best source leads."""
         arts = self.d["articles"]
+        for a in arts.values():  # stories filed before a word was known
+            if a["r"] == "id" and a["l"] == "en":
+                a["l"] = language_of(a["t"], "id")
         toks = {i: K.tokens(a["t"]) for i, a in arts.items()}
         order = sorted((i for i in arts if arts[i]["d"] >= iso(now() - timedelta(days=C.SITE_DAYS + 5))), key=lambda i: arts[i]["d"])
         groups: list[dict] = []
         for i in order:
             a, tk = arts[i], toks[i]
-            lane = (a["l"], a["r"] == "asia")  # an Asia Watch story never leads, or hides, a worldwide one
+            lane = (a["l"], a["r"])  # Indonesia, other countries and the Asia Watch are grouped apart, so no story hides one from elsewhere
             open_groups = [g for g in groups[-900:] if g["l"] == lane]
             t = datetime.fromisoformat(a["d"].replace("Z", "+00:00"))
             best, top = None, 0.0
@@ -161,7 +166,8 @@ class Store:
         return out
 
     def count(self, day: str, region: str, key: str, items: list[dict], blocked: frozenset) -> None:
-        seen = {K.fold(x["title"]) for x in items if not K.noise(x["title"], "", x["host"], blocked)}
+        seen = {K.fold(x["title"]) for x in items if not K.noise(x["title"], "", x["host"], blocked)
+                and not (region == "global" and region_of(x["title"], x["host"], region) == "id")}  # Indonesian media in the worldwide edition count for Indonesia only
         self.d["counts"].setdefault(day, {}).setdefault(region, {})[key] = len(seen) if len(items) < 100 else -max(len(seen), 1)  # minus = hit the 100 limit
 
     def outlet_count(self, x: dict, region: str) -> None:

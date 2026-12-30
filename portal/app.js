@@ -1,5 +1,5 @@
 // Sign-in, navigation and clicks.
-import { S, t, html, keep, tab, engine, errorText, signOut, setLang, stamp, BRANDS, NAME } from './core.js';
+import { S, t, html, keep, tab, engine, errorText, signOut, setLang, setPlace, stamp, BRANDS, NAME } from './core.js';
 import * as P from './pages.js';
 import { mountPlots } from './charts.js';
 
@@ -103,6 +103,7 @@ addEventListener('click', async ev => {
   if (q('[data-retry]')) return draw();
   if (q('[data-more]')) return $('#more').showModal();
   if (ev.target.id === 'more' || q('#more a')) $('#more').close();
+  if ((el = q('[data-place]'))) { setPlace(el.dataset.place); if (el.tagName === 'BUTTON') return draw(false); }
   if ((el = q('button[data-set]'))) { S.ui[el.dataset.set] = el.dataset.val; return draw(false); }
   if ((el = q('[data-jump]'))) { ev.preventDefault(); return document.getElementById(el.dataset.jump).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
   if ((el = q('[data-pdf]'))) {

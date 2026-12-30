@@ -136,7 +136,8 @@ def status(title: str, official: bool = False) -> str:
 
 
 INDONESIAN = re.compile(r"\b(yang|dan|dengan|untuk|dari|di|ini|akan|bakal|harga|hp|resmi|pakai|jadi|bisa|lebih|pada|mulai|cocok|ponsel|segera|juga|serta|usung|"
-                        r"bocor\w*|dikabarkan|dipastikan|dirilis|rilis|terungkap|mencuat|kena|anjlok|naik|turun|masih|sama|tanpa|punya|jelang|siap|ungkap\w*|perbedaan|pilihan|murah|jajaran|diluncurkan|meluncur|dibekali|tablet|gaming|tipis|spesifikasi|rekomendasi|terbaik|terbaru|hadir|luncurkan|baterai|layar|kamera|apa|juta\w*|laptop)\b", re.I)
+                        r"bocor\w*|dikabarkan|dipastikan|dirilis|rilis|terungkap|mencuat|kena|anjlok|naik|turun|masih|sama|tanpa|punya|jelang|siap|ungkap\w*|perbedaan|pilihan|murah|jajaran|diluncurkan|meluncur|dibekali|tablet|gaming|tipis|spesifikasi|rekomendasi|terbaik|terbaru|hadir|luncurkan|baterai|layar|kamera|apa|juta\w*|laptop|"
+                        r"siapkan|hadirkan|mirip|generasi|sebelumnya|pendahulu\w*|diperkirakan|bawa|pangkas|memori|layak|disorot|berbekal|tampil|lewati|benarkah|apakah|seberapa|masalah|teratasi|tambah|genggam|dibalut|kencang|bertenaga|andalkan|berikut|daftar|cara|kini|usai|gandeng|kuasai|kalahkan)\b", re.I)
 
 
 def is_indonesian(title: str, region: str = "") -> bool:

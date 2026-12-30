@@ -12,14 +12,14 @@ from datetime import date, timedelta
 from . import config as C
 from .fetch import WIB
 from .rollup import last_days
-from .words import LANGS
+from .words import LANGS, PLACE
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 HUE = {"snapdragon": "#E71324", "qualcomm": "#3253DC", "dragonwing": "#31017D", "all": "#0B1B3A"}
 MONTHS = {"en": "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(), "id": "Jan Feb Mar Apr Mei Jun Jul Agu Sep Okt Nov Des".split()}
 T = {  # English, Indonesian, Chinese
     "report": ("Weekly Report", "Laporan Pekanan", "每周报告"), "bulletin": ("The Week In Short", "Ringkasan Pekan Ini", "本周概要"), "watch": ("Watch Next", "Pantau Berikutnya", "后续关注"),
-    "mid": ("Mentions, Indonesia", "Penyebutan, Indonesia", "印尼提及"), "mgl": ("Mentions, Global", "Penyebutan, Global", "全球提及"), "net": ("Net Sentiment", "Sentimen Bersih", "净情绪值"), "rum": ("Rumors", "Rumor", "传闻"),
+    "men": ("Mentions", "Penyebutan", "提及次数"), "net": ("Net Sentiment", "Sentimen Bersih", "净情绪值"), "rum": ("Rumors", "Rumor", "传闻"), "media": ("Media", "Media", "媒体数"), "more": ("More Stories", "Berita Lainnya", "更多新闻"),
     "prev": ("last week", "pekan lalu", "上周"), "sov": ("Share Of Voice, Estimate", "Share Of Voice, Perkiraan", "声量份额（估算）"), "nosov": ("Not enough data yet.", "Data belum cukup.", "数据尚不足。"),
     "mood": ("Sentiment Of Headlines", "Sentimen Berita", "新闻情绪"), "good": ("Good", "Positif", "正面"), "neu": ("Neutral", "Netral", "中性"), "bad": ("Bad", "Negatif", "负面"),
     "top": ("Stories That Matter", "Berita Yang Penting", "重点新闻"), "why": ("Why It Matters", "Mengapa Ini Penting", "为何重要"), "official": ("Official Posts And Videos", "Pos Dan Video Resmi", "官方文章与视频"),
@@ -35,9 +35,9 @@ body{font:10.5px/1.5 Jakarta,'Noto Sans CJK SC','Noto Sans SC',sans-serif;color:
 .page{width:210mm;min-height:296.5mm;padding:0 14mm 10mm;display:flex;flex-direction:column;break-after:page;background:#fff}.page:last-child{break-after:auto}
 .band{margin:0 -14mm 6mm;padding:9mm 14mm 7mm;color:#fff;display:flex;justify-content:space-between;align-items:flex-end}.band .r{text-align:right;font-size:11px}.band .r b{display:block;font-size:15px}
 .logo{height:13mm;width:auto;max-width:70mm;fill:#fff}.word{font-size:26px;font-weight:750;letter-spacing:-.02em}
-h2{font-size:12.5px;margin:4.5mm 0 1.8mm;letter-spacing:-.005em}.figs{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm;border-bottom:1px solid #DCE5F1;padding-bottom:4mm}.figs b{display:block;font-size:22px;line-height:1.2;font-weight:700;letter-spacing:-.02em}.figs small{color:#5F6F8A;font-size:9.5px}
+h2{font-size:12.5px;margin:4.5mm 0 1.8mm;letter-spacing:-.005em}.figs{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm;border-bottom:1px solid #DCE5F1;padding-bottom:4mm}.figs b{display:block;font-size:19px;line-height:1.2;font-weight:700;letter-spacing:-.02em}.figs small{color:#5F6F8A;font-size:9.5px}
 .lead{font-size:14.5px;font-weight:700;line-height:1.35;margin-bottom:1.5mm}ul{list-style:none}.pts li{padding-left:4mm;position:relative;color:#33425F;margin-bottom:.7mm}.pts li:before{content:'';position:absolute;left:0;top:1.9mm;width:1.5mm;height:1.5mm;border-radius:50%%;background:var(--c)}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:8mm}.bar{display:grid;grid-template-columns:25mm 1fr 12mm;gap:2mm;align-items:center;padding:.55mm 0;color:#44546F}.bar i{display:block;height:3mm;border-radius:0 1mm 1mm 0;background:#A9B6CB}.bar.own{color:#0B1B3A;font-weight:700}.bar.own i{background:var(--c)}.bar b{text-align:right}h3{font-size:10.5px;margin-bottom:1mm}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:9mm}.two>div{min-width:0}.split{position:relative}.split:before{content:"";position:absolute;left:50%%;top:0;bottom:0;border-left:1px solid #DCE5F1}.place{font-size:15px;font-weight:750;color:var(--c);letter-spacing:-.01em;padding-bottom:1.5mm}.bar{display:grid;grid-template-columns:25mm 1fr 12mm;gap:2mm;align-items:center;padding:.55mm 0;color:#44546F}.bar i{display:block;height:3mm;border-radius:0 1mm 1mm 0;background:#A9B6CB}.bar.own{color:#0B1B3A;font-weight:700}.bar.own i{background:var(--c)}.bar b{text-align:right}h3{font-size:10.5px;margin-bottom:1mm}
 .mbar{display:flex;gap:.6mm;height:3.2mm;margin:1mm 0 1.2mm;border-radius:1mm;overflow:hidden}.st{padding:1.9mm 0;border-top:1px solid #DCE5F1;break-inside:avoid}.st:first-of-type{border:0;padding-top:0}.st a{color:#0B1B3A;text-decoration:none;font-weight:700;font-size:11px}.st small,.s{color:#5F6F8A;font-size:9.5px}.why{color:#33425F}.why b{color:#0B1B3A}
 .dot{display:inline-block;width:2mm;height:2mm;border-radius:50%%;margin-right:1.2mm}.foot{margin-top:auto;padding-top:4mm;color:#5F6F8A;font-size:8px;line-height:1.45}
 """
@@ -108,26 +108,43 @@ def head(brand: str, week: dict, i: int) -> str:
     return f'<div class="band" style="background:{HUE[brand]}">{mark}<div class="r"><b>{T["report"][i]}</b>{nice(week["from"], i)} – {nice(week["to"], i)}</div></div>'
 
 
+def side(draw) -> str:
+    """Indonesia on the left, other countries on the right, never mixed."""
+    return f'<div class="two split">{"".join(f"<div>{draw(r)}</div>" for r in C.PLACES)}</div>'
+
+
 def brand_pages(p: dict, rivals: dict, events: list, week: dict, i: int) -> str:
-    b, k, lang = p["brand"], p["kpi"], LANGS[i]
-    x, foot = p["bulletin"]["text"][lang], f'<div class="foot">{T["foot"][i]}</div>'
+    b, lang, at = p["brand"], LANGS[i], p["places"]
+    foot = f'<div class="foot">{T["foot"][i]}</div>'
     fig = lambda v, name, prev="": f'<div><b>{v}</b><small>{name}{f"<br>{T["prev"][i]} {prev}" if prev else ""}</small></div>'  # noqa: E731
-    r = k["regions"]
-    figs = (fig(n(r["id"]["mentions"], i=i), T["mid"][i], n(r["id"]["before"], i=i)) + fig(n(r["global"]["mentions"], i=i), T["mgl"][i], n(r["global"]["before"], i=i))
-            + fig(n(k["all"]["net"], True, i), T["net"][i], n(k["prev_net"], True, i)) + fig(n(k["rumours"], i=i), T["rum"][i]))
-    watch = f'<p style="margin-top:1.5mm"><b>{T["watch"][i]}</b> {e(x["watch"])}</p>' if x.get("watch") else ""
-    one = (f'<section class="page" style="--c:{HUE[b]}">{head(b, week, i)}<div class="figs">{figs}</div><h2>{T["bulletin"][i]}</h2><p class="lead">{e(x["headline"])}</p><ul class="pts">'
-           + "".join(f"<li>{e(q)}</li>" for q in x["points"]) + f'</ul>{watch}<h2>{T["sov"][i]}</h2><div class="two"><div><h3>{"印尼" if i == 2 else "Indonesia"}</h3>{bars(p["sov"]["id"]["d7"], b, i)}</div><div><h3>{"全球" if i == 2 else "Global"}</h3>{bars(p["sov"]["global"]["d7"], b, i)}</div></div>'
-           f'<h2>{T["mood"][i]}</h2>{mood(k["all"], i)}<h2>{T["top"][i]}</h2>{"".join(story(a, i) for a in p["top"][:3]) or T["none"][i]}{foot}</section>')
-    said = sorted([(o["at"], (o.get("tt") or {}).get(lang) or o["title"], o["url"], o["channel"]) for o in p["official"] + p["videos"]], reverse=True)[:7]
-    moves = [(q["name"], m) for q in rivals["list"] if b in q["groups"] for m in q["moves"][:1]][:5]
+
+    def figs(r: str) -> str:
+        k = p["kpi"]["regions"][r]
+        before = n(k["before"], i=i) if k["before"] is not None else ""
+        last = n(k["prev_net"], True, i) if k["prev_net"] is not None else ""
+        return (f'<p class="place">{PLACE[r][i]}</p><div class="figs">{fig(n(k["mentions"], i=i), T["men"][i], before)}{fig(n(k["net"], True, i) if k["n"] > 2 else "–", T["net"][i], last)}'
+                f'{fig(n(k["rumours"], i=i), T["rum"][i])}{fig(n(k["sources"], i=i), T["media"][i])}</div>')
+
+    def words(r: str) -> str:
+        x = at[r]["bulletin"]["text"][lang]
+        watch = f'<p style="margin-top:1.5mm"><b>{T["watch"][i]}</b> {e(x["watch"])}</p>' if x.get("watch") else ""
+        return f'<h2>{T["bulletin"][i]}</h2><p class="lead">{e(x["headline"])}</p><ul class="pts">{"".join(f"<li>{e(q)}</li>" for q in x["points"])}</ul>{watch}'
+
+    def stories(r: str, part: slice, name: str) -> str:
+        items = at[r]["top"][part]
+        return f'<h2>{T[name][i]}</h2>{"".join(story(a, i) for a in items) or T["none"][i]}'
+
+    one = (f'<section class="page" style="--c:{HUE[b]}">{head(b, week, i)}{side(figs)}{side(words)}{side(lambda r: f"<h2>{T["mood"][i]}</h2>{mood(p["kpi"]["regions"][r], i)}")}'
+           f'{side(lambda r: f"<h2>{T["sov"][i]}</h2>{bars(p["sov"][r]["d7"], b, i)}")}{side(lambda r: stories(r, slice(0, 2), "top"))}{foot}</section>')
+    said = sorted([(o["at"], (o.get("tt") or {}).get(lang) or o["title"], o["url"], o["channel"]) for o in p["official"] + p["videos"]], reverse=True)[:6]
+    moves = [(q["name"], next(m for m in q["moves"] if m["r"] == r)) for r in C.PLACES for q in [q for q in rivals["list"] if b in q["groups"] and any(m["r"] == r for m in q["moves"])][:2]]
     mine = [v for v in events if v.get("Brand") in (C.BRAND_NAMES[b], "All") and (v.get("Ends") or v.get("Starts", "")) >= week["to"]]
-    mine = sorted(mine, key=lambda v: v["Starts"])[:4]
-    said_html = "".join(f'<div class="st">{link(u, t)}<br><small>{e(c)} · {nice(at, i)}</small></div>' for at, t, u, c in said)
-    moves_html = "".join(f'<div class="st"><b>{e(name)}</b><br>{link(m["u"], (m.get("tt") or {}).get(lang) or m["t"])}<br><small>{e(m["s"])} · {nice(m["d"], i)}</small></div>' for name, m in moves)
+    mine = sorted(mine, key=lambda v: v["Starts"])[:3]
+    said_html = "".join(f'<div class="st">{link(u, t)}<br><small>{e(c)} · {nice(when, i)}</small></div>' for when, t, u, c in said)
+    moves_html = "".join(f'<div class="st"><b>{e(name)}</b><br>{link(m["u"], (m.get("tt") or {}).get(lang) or m["t"])}<br><small>{PLACE[m["r"]][i]} · {e(m["s"])} · {nice(m["d"], i)}</small></div>' for name, m in moves)
     dates_html = "".join(f'<div class="st"><b>{nice(v["Starts"], i)}</b> · {e(v["Event"])}<br><small>{e(v.get("Place"))}</small></div>' for v in mine)
-    two = (f'<section class="page" style="--c:{HUE[b]}">{head(b, week, i)}' + (f'<h2>{T["top"][i]}</h2>{"".join(story(a, i) for a in p["top"][3:6])}' if len(p["top"]) > 3 else "")
-           + f'<div class="two"><div><h2>{T["official"][i]}</h2>{said_html or T["none"][i]}</div><div><h2>{T["rivals"][i]}</h2>{moves_html or T["none"][i]}'
+    more = side(lambda r: f'<p class="place">{PLACE[r][i]}</p>{stories(r, slice(2, 5), "more")}') if any(len(at[r]["top"]) > 2 for r in C.PLACES) else ""
+    two = (f'<section class="page" style="--c:{HUE[b]}">{head(b, week, i)}{more}<div class="two"><div><h2>{T["official"][i]}</h2>{said_html or T["none"][i]}</div><div><h2>{T["rivals"][i]}</h2>{moves_html or T["none"][i]}'
            + (f'<h2>{T["next"][i]}</h2>{dates_html}' if mine else "") + f"</div></div>{foot}</section>")
     return one + two
 
@@ -136,9 +153,13 @@ def cover(pay: dict, week: dict, i: int) -> str:
     out = []
     for b in C.BRANDS:
         p, lang = pay[b], LANGS[i]
-        k, x, d = p["kpi"], p["bulletin"]["text"][lang], p["sov"]["id"]["d7"]
-        out.append(f'<div style="border-left:1.6mm solid {HUE[b]};padding:0 0 0 5mm;margin:5mm 0 3mm;--c:{HUE[b]}"><p style="font-weight:750;font-size:15px;color:{HUE[b]}">{C.BRAND_NAMES[b]}</p><p class="lead">{e(x["headline"])}</p><ul class="pts">'
-                   + "".join(f"<li>{e(q)}</li>" for q in x["points"]) + f'</ul>{mood(k["all"], i)}</div>')
+
+        def place(r: str) -> str:
+            k, x = p["kpi"]["regions"][r], p["places"][r]["bulletin"]["text"][lang]
+            net = n(k["net"], True, i) if k["n"] > 2 else "–"
+            return (f'<h3>{PLACE[r][i]}</h3><p class="s">{T["men"][i]} <b>{n(k["mentions"], i=i)}</b> · {T["net"][i]} <b>{net}</b></p><p class="lead" style="font-size:12.5px;margin-top:1mm">{e(x["headline"])}</p>'
+                    f'<ul class="pts">{"".join(f"<li>{e(q)}</li>" for q in x["points"][:3])}</ul>{mood(k, i)}')
+        out.append(f'<div style="border-left:1.6mm solid {HUE[b]};padding:0 0 0 5mm;margin:5mm 0 3mm;--c:{HUE[b]}"><p style="font-weight:750;font-size:15px;color:{HUE[b]};margin-bottom:1.5mm">{C.BRAND_NAMES[b]}</p>{side(place)}</div>')
     return f'<section class="page" style="--c:{HUE["all"]}">{head("all", week, i)}<h2 style="font-size:16px;margin:0">{T["bulletin"][i]}</h2>{"".join(out)}<div class="foot">{T["foot"][i]}</div></section>'
 
 

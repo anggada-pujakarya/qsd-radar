@@ -246,4 +246,5 @@ MARKET_HOSTS = {**dict.fromkeys(("ithome.com", "mydrivers.com", "ifanr.com", "ex
                                  "livemint.com", "business-standard.com", "electronicsforu.com", "indianexpress.com", "hindustantimes.com", "ndtv.com", "moneycontrol.com", "mysmartprice.com"), "in")}
 
 KEEP_DAYS = 75          # articles older than this leave the store; daily counts stay for 400 days
+PLACES = ("id", "global")  # Indonesia, and media in all other countries: never mixed in one summary
 SITE_DAYS = 30          # news shown on the site

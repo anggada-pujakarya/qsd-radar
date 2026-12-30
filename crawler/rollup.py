@@ -82,21 +82,24 @@ def kpis(st: Store, brand: str) -> dict:
     arts = [a for a in st.recent(14, brand) if media(a)]
     cut = iso(t - timedelta(days=7))
     this, prev = [a for a in arts if a["d"] >= cut], [a for a in arts if a["d"] < cut]
-    covered = all(st.daily(r, brand, d, "news") is not None for r in ("id", "global") for d in last_days(14))  # a fair comparison needs two full weeks
-    for r in ("id", "global"):
+    whole = {r: all(st.daily(r, brand, d, "news") is not None for d in last_days(14)) for r in C.PLACES}  # a fair comparison needs two full weeks
+
+    def extra(now_, before_, covered):
+        old = tally(before_, brand)
+        return {"prev_net": old["net"] if covered and old["n"] >= 5 else None, "rumours": sum(1 for a in now_ if a["st"] == "rumour" and a.get("c", a["id"]) == a["id"]), "sources": len({a["h"] for a in now_})}
+
+    for r in C.PLACES:
         days, before = last_days(7), last_days(14)[:7]
         a, b = total(st, r, brand, days, "news"), total(st, r, brand, before, "news")
         full = all(st.daily(r, brand, d, "news") is not None for d in days + before)
-        week[r] = {"mentions": a, "before": b if full else None, **tally([x for x in this if x["r"] == r], brand)}
-    all_now, all_prev = tally(this, brand), tally(prev, brand)
-    return {"regions": week, "all": all_now, "prev_net": all_prev["net"] if covered and all_prev["n"] >= 5 else None,
-            "rumours": sum(1 for a in this if a["st"] == "rumour" and a.get("c", a["id"]) == a["id"]),
-            "sources": len({a["h"] for a in this})}
+        here = [x for x in this if x["r"] == r]
+        week[r] = {"mentions": a, "before": b if full else None, **tally(here, brand), **extra(here, [x for x in prev if x["r"] == r], whole[r])}
+    return {"regions": week, "all": tally(this, brand), **extra(this, prev, all(whole.values()))}
 
 
-def topics(st: Store, brand: str) -> list[dict]:
+def topics(st: Store, brand: str, place: str = "") -> list[dict]:
     g: dict[str, list] = {}
-    for a in st.recent(7, brand):
+    for a in st.recent(7, brand, place):
         if media(a):
             g.setdefault(a["tp"], []).append(a)
     return sorted(({"k": k, **tally(v, brand)} for k, v in g.items() if k != "general"), key=lambda x: -x["n"])[:7]
@@ -127,12 +130,16 @@ def _dt(s: str):
     return datetime.fromisoformat(s.replace("Z", "+00:00"))
 
 
-def top_stories(st: Store, brand: str, n: int = 6, days: int = 7) -> list[dict]:
-    pool = sorted((a for a in st.recent(days, brand, leads=True) if product_news(a) and a["k"] != "forum"), key=lambda a: -weight(a, brand))
+CHIP = re.compile(r"(?:snapdragon|骁龙)\s*((?:x2|x|[4678]s?)(?:\s+(?:elite|plus|extreme|gen\s*\d))*)", re.I)
+
+
+def top_stories(st: Store, brand: str, n: int = 6, days: int = 7, place: str = "") -> list[dict]:
+    pool = sorted((a for a in st.recent(days, brand, place, leads=True) if product_news(a) and a["k"] != "forum"), key=lambda a: -weight(a, brand))
     picked, seen = [], []
     for a in pool:
         tk = tokens(a["t"])
-        if any(similar(tk, s) >= 0.5 for s in seen) or sum(1 for p in picked if p["tp"] == a["tp"]) >= 3:
+        chips = {c.lower() for c in CHIP.findall(a["t"])}
+        if any(similar(tk, s) >= 0.5 for s in seen) or sum(1 for p in picked if p["tp"] == a["tp"]) >= 3 or sum(1 for p in picked if chips & {c.lower() for c in CHIP.findall(p["t"])}) >= 2:  # one new chip never fills the list
             continue
         picked.append(a)
         seen.append(tk)
@@ -155,9 +162,10 @@ def item(a: dict, key: str = "") -> dict:
     return out
 
 
-def news(st: Store, brand: str, limit: int = 300) -> list[dict]:
-    arts = [a for a in st.recent(C.SITE_DAYS, brand, leads=True) if a["k"] in ("news", "forum") and product_news(a)]
-    return [item(a, brand) for a in arts[:limit]]
+def news(st: Store, brand: str, limit: int = 180) -> list[dict]:
+    """The newest stories of each place, so a busy week abroad never pushes out the Indonesian ones."""
+    arts = [a for r in C.PLACES for a in [x for x in st.recent(C.SITE_DAYS, brand, r, leads=True) if x["k"] in ("news", "forum") and product_news(x)][:limit]]
+    return [item(a, brand) for a in sorted(arts, key=lambda a: a["d"], reverse=True)]
 
 
 def asia(st: Store, brand: str, each: int = 30) -> dict:
@@ -197,11 +205,16 @@ def competitors(st: Store) -> dict:
     for k, (name, _) in C.PEERS.items():
         arts = [a for a in st.recent(7) if k in a["p"]]
         own = [a for a in arts if a["sn"].get(k) is not None]
-        moves = sorted((a for a in own if a.get("c", a["id"]) == a["id"]), key=lambda a: -weight(a, k))[:6]
+        ranked = sorted((a for a in own if a.get("c", a["id"]) == a["id"]), key=lambda a: -weight(a, k))
+        first = {a["id"] for r in C.PLACES for a in [x for x in ranked if x["r"] == r][:4]}
         groups = [b for b in C.BRANDS if k in C.PEER_GROUPS[b]]
         head = [a for a in st.recent(30) if k in a["p"] and a["b"]]
-        faced = {b: tally([a for a in head if b in a["b"]], b) for b in C.BRANDS if any(b in a["b"] for a in head)}
-        out.append({"k": k, "name": name, "groups": groups, "week": tally([a for a in own if not a.get("pr")], k), "moves": [item(a, k) for a in moves], "versus": faced})
+
+        def figures(place=""):
+            near = [a for a in head if place in ("", a["r"])]
+            return {"week": tally([a for a in own if not a.get("pr") and place in ("", a["r"])], k), "versus": {b: tally([a for a in near if b in a["b"]], b) for b in C.BRANDS if any(b in a["b"] for a in near)}}
+
+        out.append({"k": k, "name": name, "groups": groups, "moves": [item(a, k) for a in ranked if a["id"] in first], **figures(), "places": {r: figures(r) for r in C.PLACES}})
     out.sort(key=lambda x: -x["week"]["n"])
     return {"list": out}
 
@@ -213,8 +226,9 @@ def partners(st: Store) -> dict:
         lead = [a for a in arts if a.get("c", a["id"]) == a["id"]]
         month = [a for a in arts if a["d"] >= iso(now() - timedelta(days=30))]
         scores = [next(iter(a["sn"].values()), 0) for a in month]
-        out.append({"k": k, "name": name, "month": len(month), "pos": scores.count(1), "neu": scores.count(0), "neg": scores.count(-1),
-                    "news": [item(a, (a["b"] or ["snapdragon"])[0]) for a in lead[:8]]})
+        first = {a["id"] for r in C.PLACES for a in [x for x in lead if x["r"] == r][:4]}
+        out.append({"k": k, "name": name, "month": len(month), "months": {r: sum(1 for a in month if a["r"] == r) for r in C.PLACES}, "pos": scores.count(1), "neu": scores.count(0), "neg": scores.count(-1),
+                    "news": [item(a, (a["b"] or ["snapdragon"])[0]) for a in lead if a["id"] in first]})
     return {"list": out}
 
 
@@ -230,7 +244,8 @@ def short(text: str, limit: int = 180) -> str:
 def brand_payload(st: Store, brand: str) -> dict:
     top = top_stories(st, brand)
     return {"brand": brand, "at": iso(now()), "since": st.d["first"], "kpi": kpis(st, brand), "sov": share_of_voice(st, brand), "sentiment": sentiment(st, brand),
-            "topics": topics(st, brand), "top": [item(a, brand) for a in top], "news": news(st, brand), "asia": asia(st, brand), **({"trade": trade(st)} if brand == "dragonwing" else {}),
+            "topics": topics(st, brand), "top": [item(a, brand) for a in top],
+            "places": {r: {"top": [item(a, brand) for a in top_stories(st, brand, place=r)], "topics": topics(st, brand, r)} for r in C.PLACES}, "news": news(st, brand), "asia": asia(st, brand), **({"trade": trade(st)} if brand == "dragonwing" else {}),
             "creators": [{**item(a, brand), "x": short(a.get("x", ""))} for a in st.recent(30, brand) if a["k"] == "video"][:12],
             "official": [v for v in sorted(st.d["official"].values(), key=lambda x: x["at"], reverse=True) if v["b"] == brand][:40],
             "videos": [{**v, "text": short(v["text"])} for v in sorted(st.d["videos"].values(), key=lambda x: x["at"], reverse=True) if v["b"] == brand][:40],
@@ -239,18 +254,19 @@ def brand_payload(st: Store, brand: str) -> dict:
 
 
 def blips(items: list[dict]) -> list[dict]:
-    """The dots of the front-page radar: the two or three most covered stories of each of the last 7 days."""
+    """The dots of the front-page radar: the most covered stories of each of the last 7 days, from Indonesia and from other countries."""
     by: dict[str, list] = {}
     for a in items:
         if a["k"] == "news" and a["d"] >= iso(now() - timedelta(days=7)):
             by.setdefault(wib_day(a["d"]), []).append(a)
-    best = [a for v in by.values() for a in sorted(v, key=lambda a: (-a["n"], a["tr"], -abs(a["sn"])))[:3 if len(by) > 3 else 5]]
-    return [{f: a[f] for f in ("id", "t", "tt", "l", "u", "s", "d", "n", "sn") if f in a} for a in best]
+    rank = lambda a: (-a["n"], a["tr"], -abs(a["sn"]))  # noqa: E731
+    best = [a for v in by.values() for r in C.PLACES for a in sorted((x for x in v if x["r"] == r), key=rank)[:2 if len(by) > 3 else 3]]
+    return [{f: a[f] for f in ("id", "t", "tt", "l", "u", "s", "d", "n", "r", "sn") if f in a} for a in best]
 
 
 def home_payload(p: dict) -> dict:
     """The front-page box for one brand."""
     return {"brand": p["brand"], "at": p["at"], "since": p["since"], "kpi": p["kpi"], "top": p["top"][:3], "alerts": [a for a in p["alerts"] if a["level"] != "info"][:3],
-            "bulletin": p["bulletin"], "sov": {r: p["sov"][r]["d7"] for r in ("id", "global")}, "basis": p["sov"]["basis"],
+            "bulletin": p["bulletin"], "places": {r: {"top": p["places"][r]["top"][:1], "bulletin": p["places"][r].get("bulletin")} for r in C.PLACES}, "sov": {r: p["sov"][r]["d7"] for r in ("id", "global")}, "basis": p["sov"]["basis"],
             "blips": blips(p["news"]),
             "spark": {r: [sum(x) for x in zip(*(p["sentiment"][r][k] for k in ("pos", "neu", "neg")))][-14:] for r in ("id", "global")}}

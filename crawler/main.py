@@ -110,7 +110,7 @@ def collect(st: Store, conf: dict, rows: list[dict], backfill: int) -> tuple[lis
         note(f"{name} on YouTube", len(items or []), err)
         for v in items or []:
             if K.brands_in(f"{v['title']} {v['text']}"):
-                st.add({**v, "source": name, "host": "youtube.com"}, kind="video")
+                st.add({**v, "source": name, "host": "youtube.com", "edition": region}, kind="video")
 
     # 5. Forums that offer an open feed.
     if "hacker news" not in off:
@@ -207,9 +207,10 @@ def run(args) -> dict:
     fixed = st.correct(start.get("corrections"))
     status, certs, posts = collect(st, conf, start.get("sources") or [], args.backfill)
     st.cluster()
+    ai.STOP = T0 + 28 * 60
     log(f"{len(st.new)} new stories filed; left out: {st.dropped or 'none'}")
 
-    tops = {a["id"] for b in C.BRANDS for a in R.top_stories(st, b)}
+    tops = {a["id"] for b in C.BRANDS for place in ("", *C.PLACES) for a in R.top_stories(st, b, place=place)}
     read = ai.enrich(st, tops)
     log(f"AI read {read} headlines" if ai.on() else "AI is off: rules and fixed texts are used")
     raised = alerts.check(st, conf, certs, posts)
@@ -220,16 +221,12 @@ def run(args) -> dict:
     shown, memory = {**pay, "competitors": rivals, "partners": sponsors, "signals": leaks}, st.d.setdefault("translations", {})
     translated = translate.run(memory, shown, min(time.time() + 9 * 60, T0 + 20 * 60), log)
     translate.fill(memory, shown)
-    latest, new_day = st.d["bulletins"].setdefault("latest", {}), st.d["bulletins"].get("day") != today or args.fresh
-    due = [b for b in C.BRANDS if new_day or b not in latest or (ai.on() and latest[b]["by"] == "auto")]  # AI was busy last time: try again
-    if due:
-        moves = {b: [m["t"] for x in rivals["list"] if b in x["groups"] for m in x["moves"][:2]] for b in due}
-        latest.update({b: bulletin.write(pay[b], moves[b]) for b in due})
+    wrote = bulletin.refresh(st.d["bulletins"].setdefault("latest", {}), pay, rivals, st.d["bulletins"].get("day") != today or args.fresh)
+    if wrote:
         st.d["bulletins"]["day"] = today
-        log("Bulletins written: " + ", ".join(f"{b} ({latest[b]['by']})" for b in due))
+        log("Bulletins written: " + ", ".join(wrote))
     for b in C.BRANDS:
-        pay[b]["bulletin"] = st.d["bulletins"]["latest"][b]
-        for x in pay[b]["top"]:
+        for x in [a for group in (pay[b], *pay[b]["places"].values()) for a in group["top"]]:
             if not x.get("why"):
                 x["why"], x["auto"] = bulletin.why(x, b), True
 

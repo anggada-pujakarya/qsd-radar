@@ -3,17 +3,18 @@ LANGS = ("en", "id", "zh")
 
 TONE = {"up": ("lean positive", "cenderung positif", "偏正面"), "down": ("lean negative", "cenderung negatif", "偏负面"), "flat": ("are balanced", "berimbang", "基本持平")}
 
-MENTIONS = ("{name} drew {id} news mentions in Indonesia and {gl} worldwide in the past 7 days{chg}.",
-            "{name} mendapat {id} penyebutan berita di Indonesia dan {gl} di tingkat global dalam 7 hari terakhir{chg}.",
-            "过去 7 天，{name} 在印尼获得 {id} 次新闻提及，全球 {gl} 次{chg}。")
+# The two places are always told apart: media in Indonesia, and media in all other countries.
+PLACE = {"id": ("Indonesia", "Indonesia", "印尼"), "global": ("Other Countries", "Negara Lain", "其他国家和地区")}
+IN = {"id": ("in Indonesia", "di Indonesia", "在印尼"), "global": ("in other countries", "di negara lain", "在其他国家和地区")}
+MENTIONS = ("{name} drew {n} news mentions {place} in the past 7 days{chg}.", "{name} mendapat {n} penyebutan berita {place} dalam 7 hari terakhir{chg}.", "过去 7 天，{name} {place}获得 {n} 次新闻提及{chg}。")
 CHANGE = (", {p}% {dir} than the week before", ", {p}% {dir} dibanding pekan sebelumnya", "，较前一周{dir} {p}%")
 MORE = ("more", "lebih banyak", "增加")
 LESS = ("fewer", "lebih sedikit", "减少")
 SENTIMENT = ("Headlines {tone}: {pos} good, {neg} bad and {neu} neutral.", "Judul berita {tone}: {pos} positif, {neg} negatif, dan {neu} netral.", "新闻标题{tone}：正面 {pos} 条，负面 {neg} 条，中性 {neu} 条。")
-SHARE = ("Estimated share of voice is {id}% in Indonesia and {gl}% worldwide against {n} rivals.", "Perkiraan share of voice {id}% di Indonesia dan {gl}% global dibanding {n} pesaing.",
-         "与 {n} 个竞品相比，估算声量份额在印尼为 {id}%，全球为 {gl}%。")
+SHARE = ("Estimated share of voice {place} is {v}% against {n} rivals.", "Perkiraan share of voice {place} {v}% dibanding {n} pesaing.", "与 {n} 个竞品相比，{place}的估算声量份额为 {v}%。")
 RUMOURS = ("{n} rumor stories are circulating; treat them as unconfirmed.", "Ada {n} berita rumor yang beredar; anggap belum terkonfirmasi.", "目前有 {n} 条传闻流传，请视为未经证实。")
-QUIET = ("A quiet week for {name}: very few headlines were found.", "Pekan yang sepi untuk {name}: hanya sedikit berita yang ditemukan.", "{name} 本周较为平静，仅发现少量新闻。")
+QUIET = ("A quiet week for {name} {place}: very few headlines were found.", "Pekan yang sepi untuk {name} {place}: hanya sedikit berita yang ditemukan.", "{name} 本周{place}较为平静，仅发现少量新闻。")
+QUIET_HEAD = ("A Quiet Week For {name} In {place}", "Pekan Yang Sepi Untuk {name} Di {place}", "{name} 本周在{place}较为平静")
 NO_DATA = ("Not enough data has been collected yet.", "Data yang terkumpul belum cukup.", "目前收集的数据还不够。")
 
 # Why a story matters, by topic and direction. Shown as "Auto Note" when AI is off.

@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +27,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,12 +35,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import net.pujakarya.qsdradar.AppViewModel
 import net.pujakarya.qsdradar.UiState
 import net.pujakarya.qsdradar.alerts
 import net.pujakarya.qsdradar.data.BRANDS
 import net.pujakarya.qsdradar.data.BrandHome
+import net.pujakarya.qsdradar.data.BulletinText
+import net.pujakarya.qsdradar.data.PLACES
 import net.pujakarya.qsdradar.ui.Fmt
 import net.pujakarya.qsdradar.ui.Links
 import net.pujakarya.qsdradar.ui.LocalLang
@@ -74,9 +79,9 @@ fun OverviewScreen(state: UiState, vm: AppViewModel, expanded: Boolean) {
             if (home.brands.isEmpty() || home.meta == null) Note(tr("No data yet. The first crawl fills this page.", "Belum ada data. Crawl pertama akan mengisi halaman ini.", "暂无数据，首次抓取后显示。"))
             val cards = BRANDS.mapNotNull { b -> home.brands[b]?.let { b to it } }
             if (expanded) TwoPane(
-                left = { Stack { cards.take(2).forEach { (b, x) -> BrandCard(b, x) { vm.openBrand(b) } } } },
-                right = { Stack { cards.drop(2).forEach { (b, x) -> BrandCard(b, x) { vm.openBrand(b) } }; AlertsCard(state); DatesCard(state); SiteCard(state) } },
-            ) else Stack { AlertsCard(state); cards.forEach { (b, x) -> BrandCard(b, x) { vm.openBrand(b) } }; DatesCard(state); SiteCard(state) }
+                left = { Stack { cards.take(2).forEach { (b, x) -> BrandCard(b, x) { vm.openBrand(b, it) } } } },
+                right = { Stack { cards.drop(2).forEach { (b, x) -> BrandCard(b, x) { vm.openBrand(b, it) } }; AlertsCard(state); DatesCard(state); SiteCard(state) } },
+            ) else Stack { AlertsCard(state); cards.forEach { (b, x) -> BrandCard(b, x) { vm.openBrand(b, it) } }; DatesCard(state); SiteCard(state) }
         }
     }
 }
@@ -84,48 +89,63 @@ fun OverviewScreen(state: UiState, vm: AppViewModel, expanded: Boolean) {
 @Composable
 fun Stack(content: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
 
+/** Figures, summary and mood of one brand: Indonesia first, then other countries. */
 @Composable
-private fun BrandCard(brand: String, x: BrandHome, onOpen: () -> Unit) {
+private fun BrandCard(brand: String, x: BrandHome, onOpen: (String?) -> Unit) {
     val lang = LocalLang.current
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Ink.Surface), border = BorderStroke(1.dp, Ink.Border)) {
-        Column(Modifier.fillMaxWidth().background(hue(brand)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Image(painterResource(logo(brand)), Words.of(brand, lang), Modifier.height(if (brand == "dragonwing") 32.dp else 28.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOf(
-                    Fmt.pct(x.sov["id"]?.of(brand), lang) to tr("Share Of Voice, Indonesia", "Share Of Voice, Indonesia", "印尼声量份额"),
-                    Fmt.num(x.kpi.regions["id"]?.mentions, lang) to tr("Mentions, Indonesia", "Penyebutan, Indonesia", "印尼提及"),
-                    Fmt.num(x.kpi.regions["global"]?.mentions, lang) to tr("Mentions, Global", "Penyebutan, Global", "全球提及"),
-                ).forEach { (v, name) ->
-                    Column(Modifier.weight(1f)) {
-                        FitText(v, style = MaterialTheme.typography.titleLarge, color = Color.White)
-                        FitText(name, style = MaterialTheme.typography.labelSmall, color = Color.White)
+        Column(Modifier.fillMaxWidth().background(hue(brand)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Image(painterResource(logo(brand)), Words.of(brand, lang), Modifier.padding(bottom = 6.dp).height(if (brand == "dragonwing") 32.dp else 28.dp))
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1.25f)) {}
+                listOf(tr("Share Of Voice", "Share Of Voice", "声量份额"), tr("Mentions", "Penyebutan", "提及次数"), tr("Net Sentiment", "Sentimen Bersih", "净情绪值")).forEach {
+                    FitText(it, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = Color.White, textAlign = TextAlign.End)
+                }
+            }
+            PLACES.forEach { r ->
+                val k = x.kpi.regions[r]
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FitText(Words.of(r, lang), Modifier.weight(1.25f), style = MaterialTheme.typography.labelMedium, color = Color.White)
+                    listOf(Fmt.pct(x.sov[r]?.of(brand), lang), Fmt.num(k?.mentions, lang), Fmt.signed(k?.fair, lang)).forEach {
+                        FitText(it, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = Color.White, textAlign = TextAlign.End)
                     }
                 }
             }
         }
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val b = x.bulletin?.text?.get(lang.key)
-            Text(tr("Weekly Bulletin", "Buletin Pekanan", "每周简报"), style = MaterialTheme.typography.labelMedium, color = Ink.Soft)
-            if (b != null) {
-                Text(b.headline, style = MaterialTheme.typography.titleMedium, color = Ink.Text)
-                b.points.forEach { p ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Column(Modifier.padding(top = 7.dp)) { Dot(hue(brand), 6) }
-                        Text(p, style = MaterialTheme.typography.bodyMedium, color = Ink.Second)
-                    }
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (x.places.isEmpty()) Points(brand, x.bulletin?.text?.get(lang.key), 9)
+            else PLACES.forEachIndexed { i, r ->
+                if (i > 0) HorizontalDivider(color = Ink.Border)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(Words.of(r, lang), style = MaterialTheme.typography.labelLarge, color = Ink.Soft)
+                    Points(brand, x.places[r]?.bulletin?.text?.get(lang.key), 2)
+                    x.kpi.regions[r]?.let { MoodBar(it.mood) }
+                    TextButton({ onOpen(r) }, contentPadding = PaddingValues(0.dp)) { Text(if (r == "id") tr("Open Indonesia News", "Buka Berita Indonesia", "查看印尼新闻") else tr("Open News From Other Countries", "Buka Berita Negara Lain", "查看其他国家和地区新闻")) }
                 }
-                if (b.watch.isNotBlank()) Text(b.watch, style = MaterialTheme.typography.bodyMedium, color = Ink.Text)
             }
-            MoodBar(x.kpi.all)
-            x.top.firstOrNull()?.why?.let { w ->
+            PLACES.firstNotNullOfOrNull { r -> x.places[r]?.top?.firstOrNull()?.why?.let { r to it } }?.let { (r, w) ->
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Ink.Quiet).padding(12.dp)) {
-                    Text(tr("Why It Matters", "Mengapa Ini Penting", "为何重要"), style = MaterialTheme.typography.labelMedium, color = Ink.Text)
+                    Text(tr("Why It Matters", "Mengapa Ini Penting", "为何重要") + " · " + Words.of(r, lang), style = MaterialTheme.typography.labelMedium, color = Ink.Text)
                     Text(w.text(lang), style = MaterialTheme.typography.bodyMedium, color = Ink.Second)
                 }
             }
-            Button(onOpen, Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.buttonColors(containerColor = hue(brand), contentColor = Color.White)) { Text(tr("Open ", "Buka ", "打开 ") + Words.of(brand, lang)) }
+            Button({ onOpen(null) }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.buttonColors(containerColor = hue(brand), contentColor = Color.White)) { Text(tr("Open ", "Buka ", "打开 ") + Words.of(brand, lang)) }
         }
     }
+}
+
+/** A bulletin: its headline and up to [max] points. */
+@Composable
+fun Points(brand: String, b: BulletinText?, max: Int) {
+    if (b == null) return Text(tr("The first bulletin is written after the first crawl.", "Buletin pertama ditulis setelah crawl pertama.", "首次抓取后将生成第一份简报。"), style = MaterialTheme.typography.bodyMedium, color = Ink.Soft)
+    Text(b.headline, style = MaterialTheme.typography.titleMedium, color = Ink.Text)
+    b.points.take(max).forEach { p ->
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.padding(top = 7.dp)) { Dot(hue(brand), 6) }
+            Text(p, style = MaterialTheme.typography.bodyMedium, color = Ink.Second)
+        }
+    }
+    if (b.watch.isNotBlank() && max > 4) Text(b.watch, style = MaterialTheme.typography.bodyMedium, color = Ink.Text)
 }
 
 @Composable
@@ -142,8 +162,8 @@ private fun AlertsCard(state: UiState) {
                 Column(Modifier.padding(top = 6.dp)) { Dot(hue(a.b)) }
                 Column {
                     Text(a.title.text(lang), style = MaterialTheme.typography.titleSmall, color = Ink.Text)
-                    if (a.text.isNotBlank()) Text(a.tt.exact(lang) ?: a.text, style = MaterialTheme.typography.bodyMedium, color = Ink.Second)
-                    Text(Fmt.ago(a.at, lang), style = MaterialTheme.typography.bodySmall, color = Ink.Soft)
+                    if (a.text.isNotBlank() && a.url.isNotBlank()) Text(a.tt.exact(lang) ?: a.text, style = MaterialTheme.typography.bodyMedium, color = Ink.Second)
+                    Text(listOf(a.place(), Fmt.ago(a.at, lang)).filter { it.isNotBlank() }.joinToString(" · ") { if (it in PLACES) Words.of(it, lang) else it }, style = MaterialTheme.typography.bodySmall, color = Ink.Soft)
                 }
             }
         }

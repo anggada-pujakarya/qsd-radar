@@ -8,6 +8,7 @@ import hashlib
 import json
 import re
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
@@ -171,7 +172,7 @@ def ask(batch: list[dict], strong: bool) -> dict[int, dict]:
 def spots(pay: dict):
     """Every text on the site that comes from outside: (holder, field, field for the translations, language, date, urgency)."""
     for p in pay.values():
-        for level, items in ((0, p.get("top")), (1, (p.get("asia") or {}).get("news")), (3, p.get("news")), (3, p.get("trade")), (4, p.get("creators")), (2, p.get("leaks")),
+        for level, items in ((0, p.get("top")), *((0, x["top"]) for x in (p.get("places") or {}).values()), (1, (p.get("asia") or {}).get("news")), (3, p.get("news")), (3, p.get("trade")), (4, p.get("creators")), (2, p.get("leaks")),
                              *((2, x.get("moves")) for x in p.get("list") or []), *((4, x.get("news")) for x in p.get("list") or [])):
             for a in items or []:
                 yield a, "t", "tt", a["l"], a["d"], level if a["l"] in ("en", "id") else min(level, 1)
@@ -203,6 +204,9 @@ def run(memory: dict, pay: dict, until: float, log=print) -> dict:
             m = memory[key(s)] = {"v": VERSION, "l": lang, "n": 0}
             if lang == "zh" and simplified(s) != s:
                 m["zh"] = simplified(s)
+        if lang != "en" and m["l"] == "en":  # filed as English before, by mistake
+            m.update(l=lang, n=0)
+            m.pop(lang, None)
         m["on"] = today
     waiting = sorted((s for s in texts if todo(memory[key(s)], memory[key(s)]["l"]) and memory[key(s)]["n"] < TRIES), key=lambda s: texts[s][2], reverse=True)
     waiting.sort(key=lambda s: texts[s][0])
@@ -218,7 +222,8 @@ def run(memory: dict, pay: dict, until: float, log=print) -> dict:
             if not x:
                 continue
             seen = str(x["l"]).lower()[:2]
-            if lang == "en" and re.fullmatch(r"[a-z]{2}", seen) and seen not in LANGS:  # Japanese, German and others the rules don't know
+            other = seen not in LANGS or (seen == "id" and str(x.get("en") or "").strip().lower() != s.strip().lower())
+            if lang == "en" and re.fullmatch(r"[a-z]{2}", seen) and other:  # Japanese, German and others the rules don't know, or Indonesian without a word they know
                 m["l"] = seen
             why = ""
             for k in todo(m, m["l"]):
@@ -253,6 +258,8 @@ def run(memory: dict, pay: dict, until: float, log=print) -> dict:
         rounds(list(refused), True)
         count["refused"] = len(refused)
     left = sum(1 for s in texts if todo(memory[key(s)], memory[key(s)]["l"]))
+    if refused:  # only the kinds of mistakes: the log is public
+        log("Refused because: " + ", ".join(f"{n}x {k}" for k, n in Counter(re.split(r"[:,]", w.split(": ", 1)[1])[0] for w in refused.values()).most_common()))
     old = f"{datetime.fromtimestamp(time.time() - 20 * 86400, timezone.utc):%Y-%m-%d}"
     for k in [k for k, m in memory.items() if m.get("on", "") < old]:
         del memory[k]

@@ -1,18 +1,19 @@
 # QSD Radar: rules for anyone (or any AI) changing this repo
 
 - **Purpose.** News radar and sentiment monitor for Snapdragon, Qualcomm and Dragonwing, in Indonesia and globally.
-  Admins use the app, client executives the website. Credited to PUJAKARYA.
+  Admins use the app, client executives the website. Credit: PUJAKARYA.
 - **How it fits.** `crawler/` (Python, GitHub Actions, about every 3 hours) → `backend/Code.gs` (Apps Script, owns the private
   Sheet and Drive folder) → `portal/` (GitHub Pages) and `app/` (Kotlin, Compose).
 - **This repo is public.** Never commit news data, passcodes, keys, e-mail addresses, Sheet or folder IDs. Action logs are
-  public too: print source names and counts only. No artifacts or caches with data.
-- **$0 to run.** No service that needs a card. Gemini is optional; everything must work without it.
+  public: print source names and counts only. No artifacts or caches with data.
+- **$0 to run.** No service that needs a card. Everything must work without Gemini.
 - **Numbers come from code, never from AI.** Missing is a dash, never zero. Share of voice is always labelled an estimate.
   An admin's sentiment correction always wins.
-- **Asia Watch** (region `asia`) and company newsrooms (`pr`) never count in the Indonesia or Global figures or the sentiment.
+- **Indonesia (`id`) and Other Countries (`global`)** have their own sentiment, stories and bulletin. Never mix them.
+- **Asia Watch** (`asia`) and newsrooms (`pr`) never count in either.
 - **Sources.** No scraping of Instagram, TikTok, X or marketplaces. Never store names of private people.
-- **Languages.** English is the default, then Indonesian and Simplified Chinese: `t(en, id, zh)` in the portal, `tr(en, id, zh)`
-  in the app. Every visible text needs all three. Titles In Title Case. Times are WIB.
+- **Languages.** English first, then Indonesian and Simplified Chinese: `t(en, id, zh)` in the portal, `tr(en, id, zh)`
+  in the app. Every text needs all three. Titles In Title Case. Times are WIB.
 - **Look.** Snapdragon `#E71324`, Qualcomm `#3253DC`, Dragonwing `#31017D` on cool white. Logos are flat white on brand colors
   and brand-colored on white. Never write "Qualcomm Snapdragon".
 - **Screens.** Check phone, unfolded Galaxy Z Fold8 and desktop. The app never locks orientation or restarts on folding.

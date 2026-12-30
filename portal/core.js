@@ -10,11 +10,13 @@ export const NAME = { snapdragon: 'Snapdragon', qualcomm: 'Qualcomm', dragonwing
 export const HUE = { snapdragon: '#E71324', qualcomm: '#3253DC', dragonwing: '#31017D' };
 
 const first = keep.get('lang') || 'en';
-export const S = { lang: ['en', 'id', 'zh'].includes(first) ? first : 'en', token: keep.get('token'), home: null, data: {}, tables: {}, ui: {} };
+export const S = { lang: ['en', 'id', 'zh'].includes(first) ? first : 'en', token: keep.get('token'), place: ['id', 'global', 'all'].includes(keep.get('place')) ? keep.get('place') : 'id', home: null, data: {}, tables: {}, ui: {} };
 
 /** One text in three languages. English is the default. */
 export const t = (en, id, zh) => ({ en, id, zh })[S.lang] ?? en;
 export const pick = o => (o && (o[S.lang] || o.en)) || '';
+/** Indonesia, other countries, or both next to each other. The choice stays until the reader changes it. */
+export function setPlace(p) { S.place = p; keep.set('place', p); }
 export function setLang(l) { S.lang = l; keep.set('lang', l); document.documentElement.lang = l === 'zh' ? 'zh-Hans' : l; }
 
 /* Safe HTML: every value is escaped unless it was made by html`` itself. */
@@ -69,6 +71,7 @@ const W = {
   Company: ['Company', 'Perusahaan', '公司'], Technology: ['Technology', 'Teknologi', '技术'], Acquisition: ['Acquisition', 'Akuisisi', '收购'], Product: ['Product', 'Produk', '产品'], Partnership: ['Partnership', 'Kemitraan', '合作'], Community: ['Community', 'Komunitas', '社区'], Legal: ['Legal', 'Hukum', '法律'], Global: ['Global', 'Global', '全球'],
   Smartphone: ['Smartphone', 'Smartphone', '智能手机'], Laptop: ['Laptop', 'Laptop', '笔记本电脑'], Tablet: ['Tablet', 'Tablet', '平板'], 'Wearable And Audio': ['Wearables And Audio', 'Wearable Dan Audio', '穿戴与音频'], 'Router And 5G': ['Routers And 5G', 'Router Dan 5G', '路由器与 5G'], 'Business And Industrial': ['Business And Industrial', 'Bisnis Dan Industri', '商用与工业'],
   'Telepon Seluler': ['Smartphone', 'Telepon Seluler', '手机'], 'Komputer Tablet': ['Tablet', 'Komputer Tablet', '平板'], 'Jam Tangan Pintar': ['Smartwatch', 'Jam Tangan Pintar', '智能手表'], Indonesia: ['Indonesia', 'Indonesia', '印尼'], Global: ['Global', 'Global', '全球'],
+  'Other Countries': ['Other Countries', 'Negara Lain', '其他国家和地区'],
   Official: ['Official', 'Resmi', '官方'], Marketplaces: ['Marketplaces', 'Marketplace', '电商平台'], 'Business Channel': ['Business Channel', 'Jalur Bisnis', '商用渠道'], Importers: ['Importers', 'Importir', '进口商'], 'Not Confirmed': ['Not Confirmed', 'Belum Pasti', '未确认'],
   cn: ['China', 'Tiongkok', '中国大陆'], tw: ['Taiwan And Hong Kong', 'Taiwan Dan Hong Kong', '港台地区'], my: ['Malaysia', 'Malaysia', '马来西亚'], vn: ['Vietnam', 'Vietnam', '越南'], in: ['India', 'India', '印度'],
   Football: ['Football', 'Sepak Bola', '足球'], 'Formula 1': ['Formula 1', 'Formula 1', '一级方程式'], Esports: ['Esports', 'Esports', '电子竞技'], Motorsport: ['Motorsport', 'Balap Mobil', '赛车'], Golf: ['Golf', 'Golf', '高尔夫'], Venue: ['Venue', 'Stadion', '场馆'], Ambassador: ['Ambassadors', 'Duta Merek', '代言人'],

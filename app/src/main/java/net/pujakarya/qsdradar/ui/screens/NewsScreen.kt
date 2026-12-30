@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,11 +39,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import net.pujakarya.qsdradar.AppViewModel
 import net.pujakarya.qsdradar.NewsFilter
 import net.pujakarya.qsdradar.UiState
 import net.pujakarya.qsdradar.data.BRANDS
+import net.pujakarya.qsdradar.data.PLACES
 import net.pujakarya.qsdradar.data.Section
 import net.pujakarya.qsdradar.data.Share
 import net.pujakarya.qsdradar.data.Story
@@ -89,10 +92,11 @@ fun NewsScreen(state: UiState, vm: AppViewModel, expanded: Boolean) {
     }
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(tr("News And Sentiment", "Berita Dan Sentimen", "新闻与情绪"), tr("Tap a headline to read it. Correct the sentiment when it is wrong.", "Ketuk judul untuk membaca. Koreksi sentimennya bila keliru.", "点击标题阅读原文，情绪有误时可更正。"), vm::setLang)
-        BrandTabs(state.brand, Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp), vm::openBrand)
+        BrandTabs(state.brand, Modifier.padding(horizontal = 16.dp).padding(bottom = 10.dp)) { vm.openBrand(it) }
+        PlaceTabs(f.region, Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp)) { vm.setFilter(f.copy(region = it)) }
         if (expanded) TwoPane(
             Modifier.fillMaxSize().padding(horizontal = 16.dp),
-            left = { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 20.dp)) { Stack { if (sec == null) Note(tr("Loading…", "Memuat…", "加载中…")) else Summary(state.brand, sec) } } },
+            left = { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 20.dp)) { Stack { if (sec == null) Note(tr("Loading…", "Memuat…", "加载中…")) else Summary(state.brand, sec, f.region) } } },
             right = { StoryList(state, vm, hits, null) },
         ) else StoryList(state, vm, hits, sec, Modifier.padding(horizontal = 16.dp))
     }
@@ -111,25 +115,36 @@ private fun BrandTabs(brand: String, modifier: Modifier, onPick: (String) -> Uni
     }
 }
 
+/** Which stories, figures and summary to show. Indonesia is never mixed with other countries. */
+@Composable
+private fun PlaceTabs(place: String, modifier: Modifier, onPick: (String) -> Unit) {
+    val lang = LocalLang.current
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Ink.Quiet).padding(3.dp)) {
+        listOf("id" to Words.of("id", lang), "global" to Words.of("global", lang), "asia" to Words.of("asia", lang), "" to tr("All", "Semua", "全部")).forEach { (k, name) ->
+            Box(Modifier.weight(if (k.isEmpty()) 0.6f else 1f).clip(RoundedCornerShape(8.dp)).background(if (k == place) Ink.Surface else Color.Transparent).clickable { onPick(k) }.heightIn(min = 44.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                FitText(name, style = MaterialTheme.typography.labelMedium, color = if (k == place) Ink.Text else Ink.Second, textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
 @Composable
 private fun StoryList(state: UiState, vm: AppViewModel, hits: List<Story>, summary: Section?, modifier: Modifier = Modifier) {
     val lang = LocalLang.current
     val f = state.filter
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (summary != null) item("summary") { Stack { Summary(state.brand, summary) } }
+        if (summary != null) item("summary") { Stack { Summary(state.brand, summary, f.region) } }
         item("filters") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(f.query, { vm.setFilter(f.copy(query = it)) }, Modifier.fillMaxWidth(), placeholder = { Text(tr("Search Headlines", "Cari Judul Berita", "搜索标题")) }, singleLine = true, shape = RoundedCornerShape(10.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val any = tr("All Regions", "Semua Wilayah", "全部地区")
-                    Dropdown(if (f.region.isEmpty()) any else Words.of(f.region, lang), listOf("" to any, "id" to Words.of("id", lang), "global" to Words.of("global", lang), "asia" to Words.of("asia", lang)), { vm.setFilter(f.copy(region = it)) })
                     Dropdown(moodName(f.mood), listOf(null, 1, 0, -1).map { it to moodName(it) }, { vm.setFilter(f.copy(mood = it)) })
                     val all = tr("All Status", "Semua Status", "全部状态")
                     Dropdown(if (f.status.isEmpty()) all else Words.of(f.status, lang), listOf("" to all) + listOf("confirmed", "reported", "rumour", "official").map { it to Words.of(it, lang) }, { vm.setFilter(f.copy(status = it)) })
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("${Fmt.num(hits.size, lang)} stories, newest first", "${Fmt.num(hits.size, lang)} berita, terbaru lebih dulu", "共 ${hits.size} 条，按时间倒序"), style = MaterialTheme.typography.bodySmall, color = Ink.Soft)
-                    if (f != NewsFilter()) TextButton({ vm.setFilter(NewsFilter()) }) { Text(tr("Clear", "Reset", "清除")) }
+                    if (f != NewsFilter(region = f.region)) TextButton({ vm.setFilter(NewsFilter(region = f.region)) }) { Text(tr("Clear", "Reset", "清除")) }
                 }
             }
         }
@@ -169,27 +184,32 @@ private fun StoryCard(a: Story, busy: String?, vm: AppViewModel) {
 }
 
 @Composable
-private fun Summary(brand: String, s: Section) {
+private fun Summary(brand: String, s: Section, place: String) {
     val lang = LocalLang.current
-    SectionCard {
-        SectionTitle(tr("Last 7 Days", "7 Hari Terakhir", "过去 7 天"))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            listOf(
-                tr("Mentions, Indonesia", "Penyebutan, Indonesia", "印尼提及") to Fmt.num(s.kpi.regions["id"]?.mentions, lang), tr("Mentions, Global", "Penyebutan, Global", "全球提及") to Fmt.num(s.kpi.regions["global"]?.mentions, lang),
-                tr("Net Sentiment", "Sentimen Bersih", "净情绪值") to Fmt.signed(s.kpi.all.net, lang), tr("Rumors", "Rumor", "传闻") to Fmt.num(s.kpi.rumours, lang),
-            ).forEach { (name, v) ->
-                Column(Modifier.weight(1f)) {
-                    FitText(v, style = MaterialTheme.typography.titleLarge, color = Ink.Text)
-                    FitText(name, style = MaterialTheme.typography.labelSmall, color = Ink.Soft)
+    if (place == "asia") return Note(tr("Media in China, Taiwan, Malaysia, Vietnam and India. Asia Watch is counted on its own and never changes the figures of Indonesia or other countries.", "Media di Tiongkok, Taiwan, Malaysia, Vietnam, dan India. Pantauan Asia dihitung tersendiri dan tidak mengubah angka Indonesia maupun negara lain.", "中国大陆、港台、马来西亚、越南与印度媒体。亚洲观察单独统计，不影响印尼或其他国家和地区的数值。"))
+    val list = PLACES.filter { place.isEmpty() || it == place }
+    list.forEach { r ->
+        val k = s.kpi.regions[r]
+        SectionCard {
+            SectionTitle(Words.of(r, lang), tr("Last 7 Days", "7 Hari Terakhir", "过去 7 天"))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(
+                    tr("Mentions", "Penyebutan", "提及次数") to Fmt.num(k?.mentions, lang), tr("Net Sentiment", "Sentimen Bersih", "净情绪值") to Fmt.signed(k?.fair, lang),
+                    tr("Share Of Voice", "Share Of Voice", "声量份额") to Fmt.pct(s.sov.of(r).of(brand), lang), tr("Rumors", "Rumor", "传闻") to Fmt.num(k?.rumours, lang),
+                ).forEach { (name, v) ->
+                    Column(Modifier.weight(1f)) {
+                        FitText(v, style = MaterialTheme.typography.titleLarge, color = Ink.Text)
+                        FitText(name, style = MaterialTheme.typography.labelSmall, color = Ink.Soft)
+                    }
                 }
             }
+            if (k != null) MoodBar(k.mood)
+            s.places[r]?.bulletin?.text?.get(lang.key)?.let { Points(brand, it, if (list.size > 1) 3 else 9) }
         }
-        MoodBar(s.kpi.all)
     }
     SectionCard {
         SectionTitle(tr("Share Of Voice", "Share Of Voice", "声量份额"), tr("Estimate from news headlines, last 7 days.", "Perkiraan dari judul berita, 7 hari terakhir.", "基于新闻标题的估算，过去 7 天。"))
-        Bars(Words.of("id", lang), s.sov.id.d7, brand)
-        Bars(Words.of("global", lang), s.sov.global.d7, brand)
+        list.forEach { Bars(Words.of(it, lang), s.sov.of(it), brand) }
     }
 }
 
@@ -207,7 +227,7 @@ private fun Bars(title: String, x: Share, brand: String) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(r.name, Modifier.width(108.dp), style = if (own) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodySmall, color = if (own) Ink.Text else Ink.Second)
                     Box(Modifier.weight(1f)) { Box(Modifier.fillMaxWidth((r.share / top).toFloat().coerceIn(0.01f, 1f)).height(12.dp).clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)).background(if (own) hue(brand) else Ink.Bar)) }
-                    Text(Fmt.pct(r.share, lang), Modifier.width(56.dp), style = MaterialTheme.typography.labelMedium, color = Ink.Text, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                    Text(Fmt.pct(r.share, lang), Modifier.width(56.dp), style = MaterialTheme.typography.labelMedium, color = Ink.Text, textAlign = TextAlign.End)
                 }
             }
         }

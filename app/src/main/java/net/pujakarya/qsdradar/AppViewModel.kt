@@ -36,7 +36,8 @@ import java.io.IOException
 
 enum class Tab { OVERVIEW, NEWS, ACCESS, CONTROL }
 
-data class NewsFilter(val query: String = "", val region: String = "", val mood: Int? = null, val status: String = "")
+/** Indonesia first; the reader changes the place at the top of the news. */
+data class NewsFilter(val query: String = "", val region: String = "id", val mood: Int? = null, val status: String = "")
 
 /** The form behind "New Access" and "Edit". An empty id means a new person. */
 data class AccessDraft(val id: String = "", val name: String = "", val company: String = "", val role: String = "Client", val sections: Set<String> = setOf("snapdragon", "reports"), val expires: String = "")
@@ -209,8 +210,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun loadSection(brand: String) = work(saving = false) { readSection(brand) }
 
-    fun openBrand(brand: String) {
-        _state.update { it.copy(tab = Tab.NEWS, brand = brand, filter = NewsFilter()) }
+    fun openBrand(brand: String, place: String? = null) {
+        _state.update { it.copy(tab = Tab.NEWS, brand = brand, filter = NewsFilter(region = place ?: it.filter.region)) }
         loadSection(brand)
     }
 

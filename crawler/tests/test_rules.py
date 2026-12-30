@@ -2,10 +2,11 @@ import json
 import pathlib
 import unittest
 from datetime import timedelta
+from unittest import mock
 
 from crawler import ai, bulletin, classify as K, config as C, fetch as F, rollup as R
 from crawler.sentiment import score
-from crawler.store import Store, iso, now, pack, unpack
+from crawler.store import Store, iso, language_of, now, pack, unpack
 
 HERE = pathlib.Path(__file__).parent
 
@@ -189,6 +190,69 @@ class Counting(unittest.TestCase):
             self.assertEqual(st.add({"title": "Snapdragon X2 chip news", "url": "u", "at": at, "host": "reuters.com"}), "")
 
 
+class Places(unittest.TestCase):
+    """Indonesia and all other countries are told apart in every figure, list and summary."""
+    def setUp(self):
+        self.st = Store()
+        def add(title, host, edition):
+            return self.st.add({"title": title, "url": f"https://{host}/{len(self.st.d['articles'])}", "at": iso(now() - timedelta(hours=3)), "source": host, "host": host, "edition": edition})
+        self.home = [add("Snapdragon 8 Elite Gen 6 terbukti kencang dan hemat daya", "tekno.example.id", "id"), add("Ponsel Snapdragon terbaru resmi meluncur di Indonesia", "detik.com", "id"),
+                     add("Laptop Snapdragon X2 mulai dijual, ini harganya", "kompas.com", "id"), add("Snapdragon phones win praise in Jakarta", "en.example.co.id", "global")]
+        self.away = [add("Snapdragon X2 laptops struggle with bugs", "theverge.com", "global"), add("Snapdragon phone overheats and crashes, users complain", "reuters.com", "global"),
+                     add("Snapdragon chip hit by serious security flaw", "bbc.com", "global")]
+        self.st.cluster()
+        self.p = R.brand_payload(self.st, "snapdragon")
+
+    def test_every_list_keeps_to_its_place(self):
+        k = self.p["kpi"]["regions"]
+        self.assertEqual((k["id"]["n"], k["global"]["n"], self.p["kpi"]["all"]["n"]), (4, 3, 7))
+        self.assertGreater(k["id"]["net"], 0)
+        self.assertLess(k["global"]["net"], 0)
+        for r, ids in (("id", self.home), ("global", self.away)):
+            self.assertEqual({a["r"] for a in self.p["places"][r]["top"]}, {r})
+            self.assertEqual({a["id"] for a in self.p["news"] if a["r"] == r}, set(ids))
+            self.assertEqual(sum(t["n"] for t in self.p["places"][r]["topics"]), sum(1 for a in self.p["news"] if a["r"] == r and a["tp"] != "general"))
+
+    def test_same_story_is_grouped_within_one_place(self):
+        st = Store()
+        for host in ("jakartanews.id", "surabayanews.id", "reuters.com", "bbc.com"):
+            st.add({"title": "Snapdragon 8 Elite Gen 6 launch event starts today", "url": f"https://{host}/a", "at": iso(now()), "source": host, "host": host, "edition": "global"})
+        st.cluster()
+        self.assertEqual(sorted((a["r"], a["n"]) for a in st.recent(1, "snapdragon", leads=True)), [("global", 2), ("id", 2)])
+
+    def test_summaries_are_written_from_one_place_only(self):
+        seen = {}
+        with mock.patch.object(ai, "bulletin", side_effect=lambda name, place, facts: seen.update({place: facts})):
+            latest = {}
+            pay = {b: R.brand_payload(self.st, b) for b in C.BRANDS}
+            done = bulletin.refresh(latest, pay, {"list": []}, True)
+        self.assertEqual(len(done), 6)
+        self.assertEqual(set(seen), {"in Indonesia", "in other countries"})  # the quiet brands need no AI
+        self.assertIn("resmi meluncur", seen["in Indonesia"])
+        self.assertNotIn("struggle with bugs", seen["in Indonesia"])
+        self.assertNotIn("resmi meluncur", seen["in other countries"])
+        t = pay["snapdragon"]["bulletin"]["text"]
+        self.assertTrue(t["en"]["points"][0].startswith("Indonesia: ") and t["en"]["points"][-1].startswith("Other Countries: "))
+        self.assertTrue(t["id"]["points"][-1].startswith("Negara Lain: ") and t["zh"]["points"][-1].startswith("其他国家和地区："))
+        self.assertEqual([r for r in C.PLACES if pay["snapdragon"]["places"][r]["bulletin"]["by"] == "auto"], list(C.PLACES))
+        with mock.patch.object(ai, "on", return_value=True), mock.patch.object(ai, "bulletin", return_value={"en": {"headline": "H", "points": ["a", "b"], "watch": ""}}):
+            self.assertEqual(len(bulletin.refresh(latest, pay, {"list": []}, False)), 2)  # only the two that AI could not write last time
+            self.assertEqual(bulletin.refresh(latest, pay, {"list": []}, False), [])
+
+    def test_one_chip_does_not_fill_the_list(self):
+        st = Store()
+        for n, t in enumerate(("Snapdragon 7 Gen 6 leaks with new cores", "What the Snapdragon 7 Gen 6 changes for buyers", "骁龙 7 Gen 6 架构曝光", "Benchmark shows Snapdragon 7 Gen 6 speed", "Snapdragon X2 laptop on sale")):
+            st.add({"title": t, "url": f"https://site{n}.com/a", "at": iso(now()), "source": "s", "host": f"site{n}.id", "edition": "id"})
+        st.cluster()
+        got = [a["t"] for a in R.top_stories(st, "snapdragon", place="id")]
+        self.assertEqual((len(got), sum("7 Gen 6" in t for t in got)), (3, 2))
+
+    def test_indonesian_media_do_not_count_abroad(self):
+        got = [{"title": "Snapdragon phones win praise in Jakarta", "host": "en.example.co.id"}, {"title": "Snapdragon X2 laptops tested", "host": "theverge.com"}]
+        self.st.count("2026-12-01", "global", "snapdragon", got, frozenset())
+        self.assertEqual(self.st.daily("global", "snapdragon", "2026-12-01", "news"), 1)
+
+
 class Text(unittest.TestCase):
     def test_ai_may_not_add_numbers(self):
         self.assertTrue(ai.grounded("Revenue fell 26% to $5.14 billion", "26% ... 5.14 ..."))
@@ -197,9 +261,10 @@ class Text(unittest.TestCase):
 
     def test_bulletin_without_data(self):
         for b in C.BRANDS:
-            t = bulletin.write(R.brand_payload(Store(), b), [])["text"]
-            self.assertEqual(set(t), {"en", "id", "zh"})
-            self.assertTrue(all(t[x]["points"] for x in t))
+            for r in C.PLACES:
+                x = bulletin.write(R.brand_payload(Store(), b), [], r)
+                self.assertEqual((set(x["text"]), x["by"]), ({"en", "id", "zh"}, "quiet"))
+                self.assertTrue(all(v["points"] and v["headline"] and "{" not in v["headline"] + v["points"][0] for v in x["text"].values()))
 
     def test_feed_reader(self):
         rss = b'<rss><channel><item><title>A &amp; B</title><link>https://a.b/c</link><pubDate>Tue, 29 Dec 2026 10:00:00 GMT</pubDate><description>&lt;p&gt;Hi&lt;/p&gt;</description></item></channel></rss>'
@@ -230,6 +295,10 @@ class Text(unittest.TestCase):
     def test_indonesian_edition_needs_one_word(self):
         self.assertEqual(K.is_indonesian("Snapdragon 7 Gen 6 Dikabarkan Muncul", "id"), True)
         self.assertEqual(K.is_indonesian("Snapdragon 7 Gen 6 Tablet Review"), False)
+        for t in ("Qualcomm Siapkan Snapdragon 7 Gen 6, Arsitektur CPU Mirip Generasi Sebelumnya", "Snapdragon 8 Elite Extreme Gen 7 Pangkas Bandwidth Memori"):
+            self.assertEqual(language_of(t, "id"), "id", t)
+        for t in ("AMD, ASML and Qualcomm Face Different AI Growth Prospects", "Arizona Faces Duke in Holiday Bowl at Snapdragon Stadium"):
+            self.assertEqual(language_of(t, "id"), "en", t)
 
     def test_outlet_name_is_not_part_of_a_headline(self):
         for t in ("Snapdragon 8 Gen 6, Apa Bedanya? - sumeks.disway.id", "Snapdragon 8 Gen 6, Apa Bedanya? - Sumeks", "Snapdragon 8 Gen 6, Apa Bedanya? - Sumeks - SUMEKS"):
