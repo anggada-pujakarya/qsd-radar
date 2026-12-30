@@ -157,7 +157,6 @@ FEEDS = [dict(zip(("name", "url", "region", "trade"), f)) for f in (
     ("The Verge", "https://www.theverge.com/rss/index.xml", "global", False), ("TechRadar", "https://www.techradar.com/feeds.xml", "global", False),
     ("Tom's Hardware", "https://www.tomshardware.com/feeds/all", "global", False), ("Engadget", "https://www.engadget.com/rss.xml", "global", False),
     ("Notebookcheck", "https://www.notebookcheck.net/News.152.100.html", "global", False), ("Phoronix", "https://www.phoronix.com/rss.php", "global", False),
-    ("Qualcomm Investor News", "https://investor.qualcomm.com/rss/news-releases.xml", "global", False),
     ("CNX Software", "https://www.cnx-software.com/feed/", "global", True), ("EE News Europe", "https://www.eenewseurope.com/en/feed/", "global", True),
     ("Embedded.com", "https://www.embedded.com/feed/", "global", True), ("The Robot Report", "https://www.therobotreport.com/feed/", "global", True),
     ("EE Times", "https://www.eetimes.com/feed/", "global", True), ("RCR Wireless", "https://rcrwireless.com/feed", "global", True),
