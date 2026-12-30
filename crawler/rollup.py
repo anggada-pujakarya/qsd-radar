@@ -60,8 +60,13 @@ def product_news(a: dict) -> bool:
     return not a["pt"]
 
 
+def media(a: dict) -> bool:
+    """What the media wrote. A company's own press release is news, but its mood is not public opinion."""
+    return product_news(a) and not a.get("pr")
+
+
 def sentiment(st: Store, brand: str, days: int = 30) -> dict:
-    arts = [a for a in st.recent(days + 1, brand) if product_news(a)]
+    arts = [a for a in st.recent(days + 1, brand) if media(a)]
     span, out = last_days(days, 0), {}
     for region in ("id", "global"):
         by: dict[str, list] = {d: [] for d in span}
@@ -74,7 +79,7 @@ def sentiment(st: Store, brand: str, days: int = 30) -> dict:
 
 def kpis(st: Store, brand: str) -> dict:
     t, week = now(), {}
-    arts = [a for a in st.recent(14, brand) if product_news(a)]
+    arts = [a for a in st.recent(14, brand) if media(a)]
     cut = iso(t - timedelta(days=7))
     this, prev = [a for a in arts if a["d"] >= cut], [a for a in arts if a["d"] < cut]
     covered = all(st.daily(r, brand, d, "news") is not None for r in ("id", "global") for d in last_days(14))  # a fair comparison needs two full weeks
@@ -92,7 +97,7 @@ def kpis(st: Store, brand: str) -> dict:
 def topics(st: Store, brand: str) -> list[dict]:
     g: dict[str, list] = {}
     for a in st.recent(7, brand):
-        if product_news(a):
+        if media(a):
             g.setdefault(a["tp"], []).append(a)
     return sorted(({"k": k, **tally(v, brand)} for k, v in g.items() if k != "general"), key=lambda x: -x["n"])[:7]
 
@@ -155,6 +160,17 @@ def news(st: Store, brand: str, limit: int = 300) -> list[dict]:
     return [item(a, brand) for a in arts[:limit]]
 
 
+def asia(st: Store, brand: str, each: int = 30) -> dict:
+    """What media in five more Asian markets write about one brand. Its numbers stand on their own and never enter the other figures."""
+    arts = [a for a in st.recent(C.SITE_DAYS, brand, "asia") if a["k"] == "news" and product_news(a)]
+    week, seen, out = iso(now() - timedelta(days=7)), set(), []
+    for a in arts:
+        if a.get("c", a["id"]) not in seen and sum(1 for x in out if x["mk"] == a["mk"]) < each:
+            seen.add(a.get("c", a["id"]))
+            out.append({**item(a, brand), "mk": a["mk"]})
+    return {"markets": [{"k": k, **tally([a for a in arts if a["mk"] == k and a["d"] >= week], brand)} for k in C.MARKETS], "news": out}
+
+
 DEVICE = re.compile(r"phone|ponsel|seluler|handset|tablet|laptop|notebook|komputer|smart ?watch|jam tangan|wearable|router|modem|point of sale|\bpos\b|mobile", re.I)
 
 
@@ -185,7 +201,7 @@ def competitors(st: Store) -> dict:
         groups = [b for b in C.BRANDS if k in C.PEER_GROUPS[b]]
         head = [a for a in st.recent(30) if k in a["p"] and a["b"]]
         faced = {b: tally([a for a in head if b in a["b"]], b) for b in C.BRANDS if any(b in a["b"] for a in head)}
-        out.append({"k": k, "name": name, "groups": groups, "week": tally(own, k), "moves": [item(a, k) for a in moves], "versus": faced})
+        out.append({"k": k, "name": name, "groups": groups, "week": tally([a for a in own if not a.get("pr")], k), "moves": [item(a, k) for a in moves], "versus": faced})
     out.sort(key=lambda x: -x["week"]["n"])
     return {"list": out}
 
@@ -214,7 +230,7 @@ def short(text: str, limit: int = 180) -> str:
 def brand_payload(st: Store, brand: str) -> dict:
     top = top_stories(st, brand)
     return {"brand": brand, "at": iso(now()), "since": st.d["first"], "kpi": kpis(st, brand), "sov": share_of_voice(st, brand), "sentiment": sentiment(st, brand),
-            "topics": topics(st, brand), "top": [item(a, brand) for a in top], "news": news(st, brand), **({"trade": trade(st)} if brand == "dragonwing" else {}),
+            "topics": topics(st, brand), "top": [item(a, brand) for a in top], "news": news(st, brand), "asia": asia(st, brand), **({"trade": trade(st)} if brand == "dragonwing" else {}),
             "creators": [{**item(a, brand), "x": short(a.get("x", ""))} for a in st.recent(30, brand) if a["k"] == "video"][:12],
             "official": [v for v in sorted(st.d["official"].values(), key=lambda x: x["at"], reverse=True) if v["b"] == brand][:40],
             "videos": [{**v, "text": short(v["text"])} for v in sorted(st.d["videos"].values(), key=lambda x: x["at"], reverse=True) if v["b"] == brand][:40],

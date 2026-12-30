@@ -80,7 +80,7 @@ fun NewsScreen(state: UiState, vm: AppViewModel, expanded: Boolean) {
     val sec = state.sections[state.brand]
     val f = state.filter
     val hits = remember(sec, f) {
-        sec?.news.orEmpty().filter { a ->
+        (if (f.region == "asia") sec?.asia?.news else sec?.news).orEmpty().filter { a ->
             (f.region.isEmpty() || a.r == f.region) && (f.mood == null || a.sn == f.mood) && (f.status.isEmpty() || a.st == f.status) &&
                 (f.query.isBlank() || (a.t + " " + a.s + " " + (a.tt?.en ?: "") + (a.tt?.id ?: "")).contains(f.query.trim(), ignoreCase = true))
         }
@@ -120,10 +120,10 @@ private fun StoryList(state: UiState, vm: AppViewModel, hits: List<Story>, summa
                 OutlinedTextField(f.query, { vm.setFilter(f.copy(query = it)) }, Modifier.fillMaxWidth(), placeholder = { Text(tr("Search Headlines", "Cari Judul Berita", "搜索标题")) }, singleLine = true, shape = RoundedCornerShape(10.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val any = tr("All Regions", "Semua Wilayah", "全部地区")
-                    Dropdown(if (f.region.isEmpty()) any else Words.of(f.region, lang), listOf("" to any, "id" to Words.of("id", lang), "global" to Words.of("global", lang)), { vm.setFilter(f.copy(region = it)) })
+                    Dropdown(if (f.region.isEmpty()) any else Words.of(f.region, lang), listOf("" to any, "id" to Words.of("id", lang), "global" to Words.of("global", lang), "asia" to Words.of("asia", lang)), { vm.setFilter(f.copy(region = it)) })
                     Dropdown(moodName(f.mood), listOf(null, 1, 0, -1).map { it to moodName(it) }, { vm.setFilter(f.copy(mood = it)) })
                     val all = tr("All Status", "Semua Status", "全部状态")
-                    Dropdown(if (f.status.isEmpty()) all else Words.of(f.status, lang), listOf("" to all) + listOf("confirmed", "reported", "rumour").map { it to Words.of(it, lang) }, { vm.setFilter(f.copy(status = it)) })
+                    Dropdown(if (f.status.isEmpty()) all else Words.of(f.status, lang), listOf("" to all) + listOf("confirmed", "reported", "rumour", "official").map { it to Words.of(it, lang) }, { vm.setFilter(f.copy(status = it)) })
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("${Fmt.num(hits.size, lang)} stories, newest first", "${Fmt.num(hits.size, lang)} berita, terbaru lebih dulu", "共 ${hits.size} 条，按时间倒序"), style = MaterialTheme.typography.bodySmall, color = Ink.Soft)
@@ -144,7 +144,7 @@ private fun StoryCard(a: Story, busy: String?, vm: AppViewModel) {
     SectionCard {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Pill(moodName(a.sn), if (a.sn > 0) Color(0xFFDDF3EF) else if (a.sn < 0) Ink.WarnBack else Ink.Quiet, if (a.sn > 0) Ink.GoodText else if (a.sn < 0) Ink.BadText else Ink.Second)
-            Text(listOf(a.st, a.tp, a.r).filter { it.isNotBlank() }.joinToString(" · ") { Words.of(it, lang) }, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodySmall, color = Ink.Soft)
+            Text(listOf(a.st, a.tp, if (a.r == "asia") a.mk else a.r).filter { it.isNotBlank() }.joinToString(" · ") { Words.of(it, lang) }, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodySmall, color = Ink.Soft)
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { Links.open(ctx, a.u) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(own ?: a.t, style = MaterialTheme.typography.titleSmall, color = Ink.Text)

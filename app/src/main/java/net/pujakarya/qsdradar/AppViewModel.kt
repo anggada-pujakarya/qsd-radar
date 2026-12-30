@@ -226,7 +226,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             engine.raw("correct") { put("article", story.id); put("brand", brand); put("value", value) }
             _state.update { s ->
                 val sec = s.sections[brand] ?: return@update s
-                s.copy(sections = s.sections + (brand to sec.copy(news = sec.news.map { if (it.id == story.id) it.copy(sn = value, by = "admin") else it })))
+                val fix = { a: Story -> if (a.id == story.id) a.copy(sn = value, by = "admin") else a }
+                s.copy(sections = s.sections + (brand to sec.copy(news = sec.news.map(fix), asia = sec.asia?.let { a -> a.copy(news = a.news.map(fix)) })))
             }
             say(t("Saved. The totals follow with the next crawl.", "Tersimpan. Totalnya ikut berubah pada crawl berikutnya.", "已保存，下次抓取时更新总数。"))
         }

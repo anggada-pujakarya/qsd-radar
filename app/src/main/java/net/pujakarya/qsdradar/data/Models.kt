@@ -30,7 +30,9 @@ val BRANDS = listOf("snapdragon", "qualcomm", "dragonwing")
 @Serializable data class Story(
     val id: String = "", val t: String = "", val u: String = "", val s: String = "", val d: String = "", val r: String = "", val l: String = "",
     val st: String = "", val tp: String = "", val n: Int = 1, val k: String = "news", val sn: Int = 0, val by: String? = null, val tt: Tri? = null, val why: Tri? = null,
+    val mk: String = "",
 )
+@Serializable data class AsiaWatch(val news: List<Story> = emptyList())
 @Serializable data class Alert(val id: String = "", val at: String = "", val b: String = "", val level: String = "", val title: Tri = Tri(), val text: String = "", val url: String = "")
 @Serializable data class BulletinText(val headline: String = "", val points: List<String> = emptyList(), val watch: String = "")
 @Serializable data class Bulletin(val at: String = "", val by: String = "", val text: Map<String, BulletinText> = emptyMap())
@@ -42,7 +44,7 @@ val BRANDS = listOf("snapdragon", "qualcomm", "dragonwing")
     @SerialName("Place") val place: String = "", @SerialName("Link") val link: String = "", @SerialName("Status") val status: String = "",
 )
 @Serializable data class Home(val me: Me = Me(), val meta: Meta? = null, val brands: Map<String, BrandHome?> = emptyMap(), val events: List<Event> = emptyList())
-@Serializable data class Section(val kpi: Kpi = Kpi(), val sov: SectionShare = SectionShare(), val news: List<Story> = emptyList())
+@Serializable data class Section(val kpi: Kpi = Kpi(), val sov: SectionShare = SectionShare(), val news: List<Story> = emptyList(), val asia: AsiaWatch? = null)
 @Serializable data class SectionAnswer(val data: Section? = null)
 
 @Serializable data class Access(

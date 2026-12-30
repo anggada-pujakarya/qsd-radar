@@ -63,7 +63,7 @@ def parallel(fn, jobs: list, workers: int = 6) -> list:
 
 def when(s: str) -> str:
     """Any feed date as ISO UTC, or ''."""
-    s = (s or "").strip()
+    s = re.sub(r"\b(?:GMT|UTC)\s*([+-])(\d{1,2})(?::?00)?$", lambda m: f"{m[1]}{int(m[2]):02d}00", (s or "").strip())  # "GMT+7"
     try:
         d = parsedate_to_datetime(s)
     except (TypeError, ValueError):
@@ -122,7 +122,7 @@ def google_news(query: str, edition: str, day: str = "", recent: str = "") -> li
         query += f" after:{day} before:{date.fromisoformat(day) + timedelta(days=1)}"
     elif recent:
         query += f" when:{recent}"
-    r = get(f"https://news.google.com/rss/search?q={urllib.parse.quote(query)}&{C.EDITIONS[edition]}", gap=0.12)
+    r = get(f"https://news.google.com/rss/search?q={urllib.parse.quote(query)}&{ {**C.EDITIONS, **C.ASIA}[edition]}", gap=0.12)
     out = []
     for x in parse_feed(r.content):
         src = clean(x["source"])
@@ -133,8 +133,13 @@ def google_news(query: str, edition: str, day: str = "", recent: str = "") -> li
 
 
 def feed(name: str, url: str, region: str) -> list[dict]:
-    host = urllib.parse.urlparse(url).netloc.lower()
-    return [{**x, "source": name, "host": host, "edition": region} for x in parse_feed(get(url).content)]
+    home, items = urllib.parse.urlparse(url).netloc.lower(), parse_feed(get(url, tries=2, timeout=45).content)
+    # Dates in the future mean the feed writes its own local time without saying so.
+    if region in C.LOCAL_HOURS and max((x["at"] for x in items), default="") > (datetime.now(timezone.utc) + timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%M:%SZ"):
+        for x in items:
+            x["at"] = when((datetime.fromisoformat(x["at"].replace("Z", "+00:00")) - timedelta(hours=C.LOCAL_HOURS[region])).isoformat()) if x["at"] else ""
+    hosts = [urllib.parse.urlparse(x["url"]).netloc.lower() if "feedburner" in home else home for x in items]  # FeedBurner only delivers; the site is in the link
+    return [{**x, "source": name, "host": h, "edition": region} for x, h in zip(items, hosts)]
 
 
 def youtube(name: str, channel: str) -> list[dict]:

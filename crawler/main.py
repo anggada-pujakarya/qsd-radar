@@ -37,11 +37,12 @@ def plan(rows: list[dict]) -> tuple[list[dict], list[tuple], set[str]]:
     known = {f["name"].lower() for f in feeds}
     for r in rows:
         name, link = r["Name"].strip(), str(r.get("Address", "")).strip()
-        region = "id" if str(r.get("Region", "")).lower().startswith("indo") else "global"
+        region = C.MARKET_WORDS.get(str(r.get("Region", "")).strip().lower()[:4], "global")
         if name.lower() in known or not link:
             continue
         if r.get("Type") == "Feed" and link.startswith("https://"):
-            feeds.append({"name": name, "url": link, "region": region, "trade": "trade" in str(r.get("Use", "")).lower()})
+            use = str(r.get("Use", "")).lower()
+            feeds.append({"name": name, "url": link, "region": region, "trade": "trade" in use, "pr": "newsroom" in use})
         elif r.get("Type") == "Search":
             searches.append((region, link))
     return [f for f in feeds if f["name"].lower() not in off], searches, off
@@ -56,9 +57,10 @@ def collect(st: Store, conf: dict, rows: list[dict], backfill: int) -> tuple[lis
     def note(name: str, n, err: str) -> None:
         status.append({"name": name, "ok": not err, "n": n or 0, "error": err})
 
-    # 1. The latest headlines from Google News, in both editions.
+    # 1. The latest headlines from Google News: the Indonesian and worldwide editions, then four Asian ones.
     jobs = [(q, r, "", "2d") for q in C.BRAND_QUERY.values() for r in C.EDITIONS] + [(q, r, "", "2d") for r, q in searches]
     jobs += [(C.PEER_QUERY[k], r, "", "2d") for k in C.RIVAL_SEARCHES for r in C.EDITIONS]
+    jobs += [(q, m, "", "2d" if st.d.get("asia") else "7d") for m, q in C.ASIA_SEARCHES]
     got = F.parallel(F.google_news, jobs)
     bad = [e for _, _, e in got if e]
     for _, items, _ in got:
@@ -86,13 +88,16 @@ def collect(st: Store, conf: dict, rows: list[dict], backfill: int) -> tuple[lis
     if todo:
         log(f"Daily counts: {len(days)} days, {len(todo)} searches, {sum(1 for g in got if g[2])} failed (retried next run)")
 
-    # 3. Feeds we read directly.
-    for (name, _, region), items, err in F.parallel(F.feed, [(f["name"], f["url"], f["region"]) for f in feeds]):
+    # 3. Feeds we read directly. The worldwide ones come first, so a story they carry is filed as worldwide.
+    feeds.sort(key=lambda f: f["region"] in C.MARKETS)
+    for (name, _, region), items, err in F.parallel(F.feed, [(f["name"], f["url"], f["region"]) for f in feeds], 16):
         note(name, len(items or []), err)
-        trade = next(f["trade"] for f in feeds if f["name"] == name)
+        f = next(f for f in feeds if f["name"] == name)
         for x in items or []:
-            st.outlet_count(x, region)
-            st.add({**x, "trade": trade}, blocked=blocked)
+            if region in C.EDITIONS and not f.get("pr"):  # a company's own newsroom is not media, so it doesn't count for share of voice
+                st.outlet_count(x, region)
+            st.add({**x, "trade": f["trade"], "pr": f.get("pr", False)}, blocked=blocked)
+    st.d["asia"] = True
 
     # 4. Official videos, and well-known reviewers.
     for (name, channel, b), items, err in F.parallel(lambda n, c, b: F.youtube(n, c), [c for c in C.OFFICIAL_CHANNELS if f"{c[0]} on youtube".lower() not in off]):
@@ -166,7 +171,7 @@ def sheet_rows(st: Store) -> dict:
     for i in st.new:
         a = st.d["articles"].get(i)
         for b in (a or {}).get("b", []):
-            news.append([f"{i}:{b}", wib(a["d"]), C.BRAND_NAMES[b], "Indonesia" if a["r"] == "id" else "Global", a["t"], a["s"], a["tp"].title(),
+            news.append([f"{i}:{b}", wib(a["d"]), C.BRAND_NAMES[b], {"id": "Indonesia", "asia": "Asia"}.get(a["r"], "Global"), a["t"], a["s"], a["tp"].title(),
                          a["st"].replace("rumour", "rumor").title(), WORD[a["sn"].get(b, 0)], a["u"]])
     for o in sorted(st.d["official"].values(), key=lambda x: x["at"], reverse=True)[:60]:
         official.append([o["id"], wib(o["at"])[:10], C.BRAND_NAMES[o["b"]], o["channel"], o["title"], o["text"], o["url"]])

@@ -49,6 +49,71 @@ class Brands(unittest.TestCase):
         self.assertLess(K.similar(K.tokens("Xiaomi 18 launches with Snapdragon 8 Elite Gen 6"), K.tokens("OnePlus 16 launches with Snapdragon 8 Elite Gen 6")), .7)
 
 
+def story(title, host, edition="global", hours=2, **kw):
+    return {"title": title, "url": f"https://{host}/x", "host": host, "source": host, "at": iso(now() - timedelta(hours=hours)), "edition": edition, **kw}
+
+
+class AsiaWatch(unittest.TestCase):
+    def test_chinese_names(self):
+        self.assertEqual(K.brands_in("小米18搭載Snapdragon 8 Elite Gen 6"), ["snapdragon"])  # no space before the Latin name
+        self.assertEqual(K.brands_in("高通第五代骁龙8领先版来临"), ["snapdragon"])
+        self.assertEqual(K.brands_in("驍龍 X2 筆電實測"), ["snapdragon"])
+        self.assertEqual(K.brands_in("高通发布机器人平台"), ["qualcomm", "dragonwing"])
+        for t in ("中国同辐子公司中核高通增资引战", "容忍高通膨或冒險引爆衰退", "鱼跃龙门：2026高考"):
+            self.assertEqual(K.brands_in(t), [], t)
+
+    def test_buying_guides_are_not_news(self):
+        self.assertTrue(K.noise("最新骁龙旗舰手机有哪些?2026年这三款值得重点看+FAQ", "", "sina.cn"))
+        self.assertEqual(K.noise("骁龙8至尊版跑分出炉", "", "sina.cn"), "")
+
+    def test_language_and_place(self):
+        st = Store()
+        for t, h, e, l, m in (("Redmi A8 Pro 5G lộ diện: Dùng chip Snapdragon", "congngheviet.com", "vn", "vi", "vn"), ("高通下代 Snapdragon X 處理器曝光", "today.line.me", "tw", "zh", "tw"),
+                              ("Telefon ini guna cip Snapdragon yang laju dan bateri besar", "amanz.my", "my", "ms", "my"), ("Best Snapdragon phones under Rs 30,000 in India", "gadgets360.com", "in", "en", "in")):
+            a = st.d["articles"][st.add(story(t, h, e))]
+            self.assertEqual((a["r"], a["l"], a["mk"]), ("asia", l, m), t)
+        a = st.d["articles"][st.add(story("HP Snapdragon ini resmi hadir dengan harga murah", "yangcanggih.com", "id"))]
+        self.assertEqual((a["r"], a["l"], a.get("mk")), ("id", "id", None))
+
+    def test_worldwide_edition_wins(self):
+        st = Store()
+        i = st.add(story("Snapdragon X3 laptop spotted on Geekbench", "gadgets360.com", "in"))
+        self.assertEqual(st.d["articles"][i]["r"], "asia")
+        st.add(story("Snapdragon X3 laptop spotted on Geekbench", "www.gadgets360.com"))
+        self.assertEqual((st.d["articles"][i]["r"], st.d["articles"][i]["mk"]), ("global", "in"))
+        st.add(story("Snapdragon X3 laptop spotted on Geekbench", "gadgets360.com", "in"))
+        self.assertEqual(st.d["articles"][i]["r"], "global")
+
+    def test_asia_stays_out_of_every_other_figure(self):
+        st = Store()
+        st.add(story("Snapdragon 8 Elite Gen 6 beats Dimensity 9600 in tests", "androidauthority.com"))
+        before = json.dumps([R.kpis(st, "snapdragon"), R.sentiment(st, "snapdragon"), R.topics(st, "snapdragon"), R.competitors(st)["list"][0]["week"]])
+        for n in range(5):
+            st.add(story(f"骁龙8 Gen {n} 手机暴跌 天玑", "news.mydrivers.com", "cn"))
+        st.cluster()
+        self.assertEqual(before, json.dumps([R.kpis(st, "snapdragon"), R.sentiment(st, "snapdragon"), R.topics(st, "snapdragon"), R.competitors(st)["list"][0]["week"]]))
+        self.assertEqual(len(R.news(st, "snapdragon")), 1)
+        x = R.asia(st, "snapdragon")
+        self.assertEqual(x["markets"][0]["k"], "cn")
+        self.assertEqual((x["markets"][0]["n"], x["markets"][0]["neg"]), (5, 5))
+        self.assertTrue(x["news"] and all(a["mk"] == "cn" for a in x["news"]))
+        self.assertEqual(st.add(story("天玑9600 手机发布", "ithome.com", "cn")), "")  # rivals alone are not Asia Watch news
+
+    def test_newsrooms_are_news_but_not_opinion(self):
+        st = Store()
+        i = st.add(story("Lenovo unveils its best Snapdragon X2 laptop yet", "news.lenovo.com", pr=True))
+        self.assertEqual(st.d["articles"][i]["st"], "official")
+        self.assertEqual((R.kpis(st, "snapdragon")["all"]["n"], len(R.news(st, "snapdragon"))), (0, 1))
+
+    def test_feed_dates(self):
+        self.assertEqual(F.when("Wed, 30 Dec 2026 19:52:00 GMT+7"), "2026-12-30T12:52:00Z")
+        self.assertEqual(F.when("Wed, 30 Dec 2026 19:52:00 GMT"), "2026-12-30T19:52:00Z")
+
+    def test_moods(self):
+        for t, v in (("高通股价暴跌", -1), ("骁龙跑分创新高", 1), ("Qualcomm bị kiện vì bằng sáng chế", -1), ("骁龙8 Gen 6 手机发布", 0)):
+            self.assertEqual(score(t, "qualcomm" if "高通" in t or "Qual" in t else "snapdragon"), v, t)
+
+
 class Mood(unittest.TestCase):
     def test_both_sides_of_a_comparison(self):
         t = "MediaTek Kalahkan Snapdragon di Pasar Chipset Global"

@@ -1,7 +1,7 @@
 # QSD Radar: rules for anyone (or any AI) changing this repo
 
 - **Purpose.** News radar and sentiment monitor for Snapdragon, Qualcomm and Dragonwing, in Indonesia and globally.
-  Admins use the Android app, client executives use the website. Client work, credited to PUJAKARYA.
+  Admins use the app, client executives the website. Credited to PUJAKARYA.
 - **How it fits.** `crawler/` (Python, GitHub Actions, about every 3 hours) → `backend/Code.gs` (Apps Script, owns the private
   Sheet and Drive folder) → `portal/` (GitHub Pages) and `app/` (Kotlin, Compose).
 - **This repo is public.** Never commit news data, passcodes, keys, e-mail addresses, Sheet or folder IDs. Action logs are
@@ -9,6 +9,7 @@
 - **$0 to run.** No service that needs a card. Gemini is optional; everything must work without it.
 - **Numbers come from code, never from AI.** Missing is a dash, never zero. Share of voice is always labelled an estimate.
   An admin's sentiment correction always wins.
+- **Asia Watch** (region `asia`) and company newsrooms (`pr`) never count in the Indonesia or Global figures or the sentiment.
 - **Sources.** No scraping of Instagram, TikTok, X or marketplaces. Never store names of private people.
 - **Languages.** English is the default, then Indonesian and Simplified Chinese: `t(en, id, zh)` in the portal, `tr(en, id, zh)`
   in the app. Every visible text needs all three. Titles In Title Case. Times are WIB.
@@ -30,7 +31,7 @@ Try it all without Google: `python -m crawler.main --local out`, then `node back
 ## Releasing
 
 - **Engine:** raise `ENGINE_VERSION`, paste `Code.gs`, then Deploy → Manage deployments → Edit → New version. A new
-  deployment changes the address and disconnects everyone.
+  deployment disconnects everyone.
 - **App:** run *Release APK* with a higher version. `1.2.3` is code `10203` in both `release.yml` and `Updater.kt`.
 - **Website:** publishes itself on `main`. The crawler uses `main` at its next run.
 

@@ -11,9 +11,12 @@ crawler, every 3 hours →  private Sheet + Drive folder    →   website (GitHu
                           run by the engine (Code.gs)     →   Android app, admins only
 ```
 
-- **Crawler** (`crawler/`): reads Google News in its Indonesian and global editions, technology and trade media feeds, YouTube
-  channels, Hacker News, Qualcomm's own pages and Indonesia's public certificate register. It filters out other meanings of
-  "Snapdragon", judges sentiment, counts share of voice, and writes the bulletins, alerts and the weekly PDF.
+- **Crawler** (`crawler/`): reads Google News in its Indonesian, global and four Asian editions, more than 130 direct feeds from
+  technology, business and trade media and company newsrooms, YouTube channels, Hacker News, Qualcomm's own pages and Indonesia's
+  public certificate register. It filters out other meanings of "Snapdragon", judges sentiment, counts share of voice, and writes
+  the bulletins, alerts and the weekly PDF.
+- **Asia Watch**: stories found only in media from China, Taiwan, Hong Kong, Malaysia, Vietnam or India. They are shown apart and
+  never change the Indonesia or Global figures.
 - **Engine** (`backend/Code.gs`): lives in your Sheet. It keeps the data private and decides who may see what.
 - **Website** (`portal/`) and **Android app** (`app/`): show only what a passcode allows.
 
@@ -50,7 +53,7 @@ Then **Settings → Pages → Source: GitHub Actions**.
 
 ### 3. First run
 
-1. **Actions → Crawl → Run workflow**, with `30` as the number of past days. It takes about five minutes.
+1. **Actions → Crawl → Run workflow**, with `30` as the number of past days. It takes about 12 minutes.
 2. **Actions → Website → Run workflow**. The address appears when it is done. Put it in the Sheet, tab **Control**, `PORTAL_URL`.
 3. **Actions → Release APK → Run workflow**, version `1.0.0`. Download the APK from **Releases** on the phone, allow the install
    and sign in with the admin passcode.
@@ -63,6 +66,8 @@ Then **Settings → Pages → Source: GitHub Actions**.
   Channels, Partners And Sponsors and Social Log. Set *Status* to `Verified` once you have checked a row. The site follows within
   five minutes.
 - **Switch a source off:** write `No` in the column *Active* of the Sources tab. **Actions → Source test** shows which ones answer.
+- **Add a source:** test its address in **Actions → Source test** first. Then add a row to the Sources tab: *Type* `Feed`, a *Region*,
+  *Use* `News`, `Trade` or `Newsroom` (a company's own press releases, shown but left out of the sentiment), the *Address*, *Active* `Yes`.
 
 ## Keep it running, or stop it
 

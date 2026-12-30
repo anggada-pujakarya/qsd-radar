@@ -20,6 +20,13 @@ def root_domain(host: str) -> str:
     return ".".join(parts[-2:]) if len(parts) > 1 else host
 
 
+def market_of(host: str) -> str:
+    """The Asia Watch market a site belongs to: 'cn', 'tw' (with Hong Kong), 'my', 'vn' or 'in'. Empty for everyone else."""
+    d = root_domain(host)
+    end = {"hk": "tw"}.get(d.rsplit(".", 1)[-1], d.rsplit(".", 1)[-1])
+    return C.MARKET_HOSTS.get(d) or (end if end in C.MARKETS else "")
+
+
 def tier(host: str) -> int:
     d, h = root_domain(host), (host or "").removeprefix("www.")
     return 1 if d in C.TIER1 or h in C.TIER1 else 2 if d in C.TIER2 or h in C.TIER2 else 3
@@ -36,10 +43,15 @@ def fold(s: str) -> str:
 STOP = set("the a an of to for in on with and or is are its it at as by from new be will yang dan di dengan untuk dari ini itu pada ke akan bakal jadi".split())
 
 
+CHINESE = re.compile(r"[\u4e00-\u9fff]")
+VIETNAMESE = re.compile(r"[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]", re.I)
+
+
 def tokens(title: str) -> set[str]:
-    words = {w for w in fold(title).split() if w not in STOP and len(w) > 1}
-    zh = re.findall(r"[\u4e00-\u9fff]{2}", title)
-    return words | set(zh)
+    if not CHINESE.search(title):
+        return {w for w in fold(title).split() if w not in STOP and len(w) > 1}
+    # Chinese has no spaces: compare every pair of characters, plus the model names between them.
+    return {w for w in re.findall(r"[a-z0-9]+", fold(title)) if len(w) > 1 or w.isdigit()} | set(re.findall(r"(?=([\u4e00-\u9fff]{2}))", title))
 
 
 # Words nearly every chip headline has; sharing them doesn't make two headlines the same story.
@@ -47,7 +59,8 @@ COMMON = set("""snapdragon qualcomm mediatek dimensity exynos elite extreme gen 
  hp smartphone smartphones phone phones laptop laptops ponsel android launch launches launched launching debut debuts unveils unveiled announced announces resmi rilis
  meluncur diluncurkan hadir segera bakal bawa pakai usung dibekali harga spesifikasi price specs specifications features battery baterai mah kamera camera cameras layar
  display global indonesia india china new terbaru stock qcom nasdaq shares inc more just here why how what says said could may report leak leaks leaked bocor bocoran
- juta jutaan mulai ram gb with latest first best worth performance performa""".split())
+ juta jutaan mulai ram gb with latest first best worth performance performa
+ 骁龙 驍龍 高通 手机 手機 芯片 晶片 处理 處理 理器 发布 發布 發表 曝光 搭载 搭載 性能 价格 價格 mắt với màn hình điện thoại máy giá của cho và rasmi dilancarkan telefon cip skrin""".split())
 
 
 def similar(a: set[str], b: set[str]) -> float:
@@ -70,7 +83,7 @@ def noise(title: str, text: str, domain: str, blocked: set[str] = frozenset()) -
     if tier(domain) == 3 and C.OLD_NEWS.search(title) and re.search(r"launch|unveil|announc|debut|first|to be|soon|meluncur|rilis", title, re.I):
         return "old story"
     named = C.BRAND_RX["snapdragon"].search(whole) or C.BRAND_RX["dragonwing"].search(whole)
-    if named and not re.search(r"\bqualcomm\b|高通", whole, re.I):
+    if named and not re.search(r"\bqualcomm\b|高通|骁龙|驍龍", whole, re.I):  # the Chinese name is never the flower
         if C.OTHER_NAMES.search(whole):
             return "another Snapdragon"
         partner = any(p.search(whole) for _, p in C.PARTNERS.values())

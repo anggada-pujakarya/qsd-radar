@@ -53,6 +53,9 @@ def test(addresses: list[str]) -> int:
         ours = [i for i in x["items"] if K.brands_in(i["title"], i["text"])]
         rivals = [i for i in x["items"] if K.peers_in(i["title"], i["text"])]
         state = "ok      " if dated and dated[-1] >= iso(now() - timedelta(days=7)) else "NO DATES" if not dated else "OLD     "
+        if state == "NO DATES":
+            raw = re.search(rb"<(?:pubDate|published|updated|dc:date)[^>]*>\s*(?:<!\[CDATA\[)?([^<\]]+)", F.get(x["url"]).content.split(b"<item", 1)[-1])
+            state += f" ({raw[1].decode('utf-8', 'replace').strip()[:60] if raw else 'none written'})"
         print(f"{state} {a}  ->  {x['url']}  items {len(x['items'])}, newest {dated[-1][:16] if dated else '-'}, oldest {dated[0][:10] if dated else '-'}, "
               f"about us {len(ours)}, about rivals {len(rivals)}")
     return 0

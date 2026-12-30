@@ -28,15 +28,22 @@ def unpack(text: str):
     return json.loads(gzip.decompress(base64.b64decode(text)))
 
 
-def region_of(title: str, host: str) -> str:
-    d = K.root_domain(host)
-    return "id" if d in C.ID_HOSTS or d.endswith(".id") or K.is_indonesian(title) else "global"
+def region_of(title: str, host: str, edition: str = "") -> str:
+    """'id', 'global', or 'asia': found only through the Asia Watch, or written in Chinese, Vietnamese or Malay."""
+    d, market = K.root_domain(host), K.market_of(host)
+    if d in C.ID_HOSTS or d.endswith(".id") or (not market and edition not in C.MARKETS and K.is_indonesian(title)):
+        return "id"
+    return "asia" if edition in C.MARKETS or language_of(title, "", market) not in ("en", "id") else "global"
 
 
-def language_of(title: str, region: str = "") -> str:
-    if any("\u4e00" <= c <= "\u9fff" for c in title):
+def language_of(title: str, region: str = "", market: str = "") -> str:
+    if K.CHINESE.search(title):
         return "zh"
-    return "id" if K.is_indonesian(title, region) else "en"
+    if K.VIETNAMESE.search(title):
+        return "vi"
+    if K.is_indonesian(title, region):  # Malay and Indonesian share these words, so the site decides
+        return "ms" if market == "my" else "id"
+    return "en"
 
 
 class Store:
@@ -63,15 +70,25 @@ class Store:
         rivals = K.peers_in(title)
         if not brands and not partners and not (rivals and K.tier(host) <= 2):
             return ""
-        i, arts = K.article_id(title, host), self.d["articles"]
+        i, arts, edition = K.article_id(title, host), self.d["articles"], x.get("edition", "")
+        region = region_of(title, host, edition)
         if i in arts:
+            if arts[i]["r"] == "asia" and region != "asia":  # the worldwide edition carries it too
+                arts[i]["r"] = region
+            if x.get("pr"):
+                arts[i].update(pr=True, st="official")
             return i
-        a = {"t": title[:240], "u": x["url"], "s": re.sub(r"^www\.(?=\S+$)", "", x.get("source") or "") or K.root_domain(host), "h": K.root_domain(host), "d": x["at"], "r": region_of(title, host),
-             "l": language_of(title, region_of(title, host)), "b": brands, "p": rivals, "pt": partners, "tp": "sponsorship" if partners else K.topic(title, text), "st": K.status(title),
+        market = K.market_of(host) or (edition if edition in C.MARKETS else "")
+        if region == "asia" and (not brands or not market):
+            return ""
+        a = {"t": title[:240], "u": x["url"], "s": re.sub(r"^www\.(?=\S+$)", "", x.get("source") or "") or K.root_domain(host), "h": K.root_domain(host), "d": x["at"], "r": region,
+             "l": language_of(title, region, market), "b": brands, "p": rivals, "pt": partners, "tp": "sponsorship" if partners else K.topic(title, text), "st": K.status(title, bool(x.get("pr"))),
              "tr": K.tier(host), "k": kind, "sn": {b: score(title, b) for b in brands + rivals}}
+        if market and region != "id":
+            a["mk"] = market
         if text and kind != "news":
             a["x"] = text[:300]
-        for f in ("views", "points", "comments", "trade", "thumb"):
+        for f in ("views", "points", "comments", "trade", "thumb", "pr"):
             if x.get(f):
                 a[f] = x[f]
         arts[i] = a
@@ -85,8 +102,9 @@ class Store:
         order = sorted((i for i in arts if arts[i]["d"] >= iso(now() - timedelta(days=C.SITE_DAYS + 5))), key=lambda i: arts[i]["d"])
         groups: list[dict] = []
         for i in order:
-            open_groups = [g for g in groups[-900:] if g["l"] == arts[i]["l"]]
             a, tk = arts[i], toks[i]
+            lane = (a["l"], a["r"] == "asia")  # an Asia Watch story never leads, or hides, a worldwide one
+            open_groups = [g for g in groups[-900:] if g["l"] == lane]
             t = datetime.fromisoformat(a["d"].replace("Z", "+00:00"))
             best, top = None, 0.0
             for g in reversed(open_groups):
@@ -102,16 +120,19 @@ class Store:
                 best["tokens"].append(tk)
                 best["last"] = max(best["last"], t)
             else:
-                groups.append({"ids": [i], "tokens": [tk], "last": t, "l": a["l"], "names": set(a["b"] + a["p"] + a["pt"])})
+                groups.append({"ids": [i], "tokens": [tk], "last": t, "l": lane, "names": set(a["b"] + a["p"] + a["pt"])})
         for g in groups:
             lead = min(g["ids"], key=lambda i: (arts[i]["k"] != "news", arts[i]["tr"], arts[i]["d"]))
             for i in g["ids"]:
                 arts[i]["c"], arts[i]["n"] = lead, len({arts[j]["h"] for j in g["ids"]})
 
     def recent(self, days: float, brand: str = "", region: str = "", leads: bool = False) -> list[dict]:
+        """Newest first. Asia Watch stories are left out unless region is 'asia', which also returns worldwide stories by media from those markets."""
         lo, out = iso(now() - timedelta(days=days)), []
         for i, a in self.d["articles"].items():
-            if a["d"] < lo or (brand and brand not in a["b"]) or (region and a["r"] != region) or (leads and a.get("c", i) != i):
+            if (not a.get("mk") if region == "asia" else a["r"] == "asia"):
+                continue
+            if a["d"] < lo or (brand and brand not in a["b"]) or (region not in ("", "asia") and a["r"] != region) or (leads and a.get("c", i) != i):
                 continue
             out.append({"id": i, **a})
         return sorted(out, key=lambda a: a["d"], reverse=True)
