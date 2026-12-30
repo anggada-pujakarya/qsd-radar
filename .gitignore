@@ -1,0 +1,26 @@
+# Gradle / Android
+.gradle/
+build/
+/app/build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+# IDE
+.idea/
+*.iml
+.DS_Store
+# Signing: only the encrypted keystore is committed
+*.jks
+*.keystore
+!signing/*.enc
+
+# Python, Node and local test output
+__pycache__/
+*.pyc
+node_modules/
+/out/
+/live/
+*.pdf

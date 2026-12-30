@@ -1,0 +1,40 @@
+name: Website
+
+# Publishes portal/ on GitHub Pages. New data does not need this: the site reads it live from your engine.
+on:
+  push:
+    branches: [main]
+    paths: ['portal/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Connect the site to the engine
+        env:
+          ENGINE_URL: ${{ vars.ENGINE_URL }}
+        run: |
+          node -e '
+            const u = (process.env.ENGINE_URL || "").trim();
+            if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)) console.log("::warning::The variable ENGINE_URL is missing or is not a web app address ending in /exec. The site will say it is not connected.");
+            require("fs").writeFileSync("portal/config.js", "window.ENGINE_URL = " + JSON.stringify(u) + ";\n");'
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: portal
+      - id: deploy
+        uses: actions/deploy-pages@v4

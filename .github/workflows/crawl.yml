@@ -1,0 +1,71 @@
+name: Crawl
+
+# Collects news about every three hours and sends it to your private Sheet.
+# To stop it: menu "QSD Radar > Stop Crawler" in the Sheet, or the switch in the Android app.
+# To stop it completely: Actions > Crawl > "..." > Disable workflow.
+# This log is public, so it only shows source names and counts.
+on:
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: 'Past days to count (use 30 for the very first run)'
+        default: '6'
+      fresh:
+        description: 'Write the bulletins and the weekly report again'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crawl
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      ENGINE_URL: ${{ vars.ENGINE_URL }}
+      CRAWLER_KEY: ${{ secrets.CRAWLER_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      BACKFILL: ${{ inputs.backfill || '6' }}
+      FRESH: ${{ inputs.fresh && '--fresh' || '' }}
+    steps:
+      - id: ready
+        run: |
+          if [ -n "$ENGINE_URL" ] && [ -n "$CRAWLER_KEY" ]; then echo "yes=1" >> "$GITHUB_OUTPUT"
+          else echo "::notice::Not set up yet: add the variable ENGINE_URL and the secret CRAWLER_KEY. See README, step 3."; fi
+      - if: steps.ready.outputs.yes
+        uses: actions/checkout@v4
+      - if: steps.ready.outputs.yes
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install
+        if: steps.ready.outputs.yes
+        run: pip install -q -r crawler/requirements.txt
+      - name: Chinese font for the PDF
+        if: steps.ready.outputs.yes
+        continue-on-error: true
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
+      - name: Crawl
+        if: steps.ready.outputs.yes
+        run: python -m crawler.main --backfill "$BACKFILL" $FRESH
+
+  # GitHub switches off schedules in public repositories after 60 days without a commit. One empty commit prevents that.
+  stay-awake:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'schedule'
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          age=$(( ($(date +%s) - $(git log -1 --format=%ct)) / 86400 ))
+          if [ "$age" -ge 45 ]; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q --allow-empty -m "Keep the crawl schedule awake"
+            git push -q
+          fi
