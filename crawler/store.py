@@ -49,7 +49,7 @@ def language_of(title: str, region: str = "", market: str = "") -> str:
 class Store:
     def __init__(self, data: dict | None = None):
         d = data or {}
-        self.d = {"v": 1, "articles": {}, "counts": {}, "outlets": {}, "tkdn": {}, "official": {}, "videos": {}, "alerts": {}, "bulletins": {},
+        self.d = {"v": 1, "articles": {}, "counts": {}, "outlets": {}, "tkdn": {}, "official": {}, "videos": {}, "alerts": {}, "bulletins": {}, "counted": {},
                   "first": "", "seeded_tkdn": [], **d}
         self.new: list[str] = []
         self.dropped: dict[str, int] = {}
@@ -170,19 +170,20 @@ class Store:
 
     # --- share of voice ---
     def missing_days(self, back: int, jobs: list[tuple]) -> list[tuple]:
-        """(day, region, key) not counted yet, newest first. Today is never counted: it isn't over."""
-        today = now().astimezone(WIB).date()
+        """(day, region, key) still to count, newest first. Today is never counted: it isn't over. A day counted before the noon after it is counted once more."""
+        t = now().astimezone(WIB)
         out = []
         for n in range(1, back + 1):
-            day = str(today - timedelta(days=n))
-            have = self.d["counts"].get(day, {})
-            out += [(day, r, k) for r, k in jobs if k not in have.get(r, {})]
+            day = str(t.date() - timedelta(days=n))
+            have, noon = self.d["counts"].get(day, {}), datetime.fromisoformat(day).replace(tzinfo=WIB) + timedelta(hours=36)
+            again = self.d["counted"].get(day, "") < iso(noon) and (t >= noon or day not in self.d["counted"])
+            out += [(day, r, k) for r, k in jobs if again or k not in have.get(r, {})]
         return out
 
-    def count(self, day: str, region: str, key: str, items: list[dict], blocked: frozenset) -> None:
+    def count(self, day: str, region: str, key: str, items: list[dict], blocked: frozenset, full: bool = False) -> None:
         seen = {K.fold(x["title"]) for x in items if not K.noise(x["title"], "", x["host"], blocked)
                 and not (region == "global" and region_of(x["title"], x["host"], region) == "id")}  # Indonesian media in the worldwide edition count for Indonesia only
-        self.d["counts"].setdefault(day, {}).setdefault(region, {})[key] = len(seen) if len(items) < 100 else -max(len(seen), 1)  # minus = hit the 100 limit
+        self.d["counts"].setdefault(day, {}).setdefault(region, {})[key] = -max(len(seen), 1) if full or len(items) >= 100 else len(seen)  # minus = hit the 100 limit
 
     def outlet_count(self, x: dict, region: str) -> None:
         """Headlines naming each company in the outlets we read directly. Used for Qualcomm, whose rivals overflow Google News."""
@@ -213,7 +214,7 @@ class Store:
         d = self.d
         d["articles"] = {i: a for i, a in d["articles"].items() if a["d"] >= lo}
         year = str((now() - timedelta(days=400)).date())
-        for k in ("counts", "outlets"):
+        for k in ("counts", "outlets", "counted"):
             d[k] = {day: v for day, v in d[k].items() if day >= year}
         d["alerts"] = {i: a for i, a in d["alerts"].items() if a["at"] >= iso(now() - timedelta(days=45))}
         d["official"] = dict(sorted(d["official"].items(), key=lambda kv: kv[1]["at"], reverse=True)[:220])

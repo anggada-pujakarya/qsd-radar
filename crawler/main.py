@@ -10,7 +10,7 @@ import argparse
 import json
 import pathlib
 import time
-from datetime import timedelta
+from datetime import date, timedelta
 
 from . import ai, alerts, bulletin, report
 from . import classify as K
@@ -75,19 +75,28 @@ def collect(st: Store, conf: dict, rows: list[dict], backfill: int) -> tuple[lis
     note("Google News", sum(len(x or []) for _, x, _ in got), "" if len(bad) <= len(got) // 3 else bad[0])
     log(f"Google News: {len(got)} searches, {len(bad)} failed, {len(st.new)} new stories")
 
-    # 2. Past days, counted once each for share of voice. Missed days are filled in later runs, newest first.
+    # 2. Past days, for share of voice. A day is counted after midnight and once more from noon, when late headlines are in. Missed days are filled in later runs, newest first.
     todo = st.missing_days(35, [(r, k) for k in C.DAILY_KEYS for r in C.EDITIONS])
     days = sorted({d for d, _, _ in todo}, reverse=True)[:backfill]
     todo = [j for j in todo if j[0] in days]
-    got = F.parallel(lambda d, r, k: F.google_news(C.BRAND_QUERY.get(k) or C.PEER_QUERY[k], r, day=d), todo)
-    for (d, r, k), items, err in got:
-        if err:
+    before = lambda d: str(date.fromisoformat(d) - timedelta(days=1))  # noqa: E731
+    # Google's day runs from midnight in California, which is mid-afternoon in Jakarta. A WIB day needs the search of its own date and of the date before.
+    # Headlines without a time are dated at that midnight and come back in both searches; they count once.
+    got = {j: (items, err) for j, items, err in F.parallel(lambda d, r, k: F.google_news(C.BRAND_QUERY.get(k) or C.PEER_QUERY[k], r, day=d), sorted({(x, r, k) for d, r, k in todo for x in (d, before(d))}))}
+    failed = set()
+    for d, r, k in todo:
+        parts = [got[(x, r, k)] for x in (before(d), d)]
+        if any(err for _, err in parts):
+            failed.add(d)
             continue
-        st.count(d, r, k, items, blocked)
-        for x in items:
+        st.count(d, r, k, [x for items, _ in parts for x in items if F.wib_day(x["at"]) == d], blocked, full=any(len(items) >= 100 for items, _ in parts))
+    for items, _ in got.values():
+        for x in items or []:
             st.add(x, blocked=blocked)
+    for d in set(days) - failed:
+        st.d["counted"][d] = iso(now())
     if todo:
-        log(f"Daily counts: {len(days)} days, {len(todo)} searches, {sum(1 for g in got if g[2])} failed (retried next run)")
+        log(f"Daily counts: {len(days)} days, {len(got)} searches, {sum(1 for _, err in got.values() if err)} failed (retried next run)")
 
     # 3. Feeds we read directly. The worldwide ones come first, so a story they carry is filed as worldwide.
     feeds.sort(key=lambda f: f["region"] in C.MARKETS)

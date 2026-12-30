@@ -1,10 +1,10 @@
 import json
 import pathlib
 import unittest
-from datetime import timedelta
+from datetime import datetime, timedelta
 from unittest import mock
 
-from crawler import ai, bulletin, classify as K, config as C, fetch as F, rollup as R
+from crawler import ai, bulletin, classify as K, config as C, fetch as F, main as crawl, rollup as R
 from crawler.sentiment import score
 from crawler.store import Store, iso, language_of, now, pack, unpack
 
@@ -271,12 +271,42 @@ class Places(unittest.TestCase):
         self.st.count("2026-12-01", "global", "snapdragon", got, frozenset())
         self.assertEqual(self.st.daily("global", "snapdragon", "2026-12-01", "news"), 1)
 
+    def test_a_day_is_counted_after_midnight_and_again_after_noon(self):
+        jobs, day = [("id", "snapdragon")], "2026-12-30"
+        at = lambda s: mock.patch("crawler.store.now", lambda: datetime.fromisoformat(s + "+07:00"))  # noqa: E731
+        due = lambda: [d for d, _, _ in self.st.missing_days(1, jobs)]  # noqa: E731
+        self.st.d["counts"][day] = {"id": {"snapdragon": 18}}  # counted by an older version, with Google's day
+        with at("2026-12-31T00:20"):
+            self.assertEqual(due(), [day])
+            self.st.d["counted"][day] = "2026-12-30T17:20:00Z"
+            self.assertEqual(due(), [])
+        with at("2026-12-31T12:30"):
+            self.assertEqual(due(), [day])
+            self.st.d["counted"][day] = "2026-12-31T05:30:00Z"
+            self.assertEqual(due(), [])
+            del self.st.d["counts"][day]["id"]["snapdragon"]
+            self.assertEqual(due(), [day])
+
+    def test_a_wib_day_needs_two_google_days(self):
+        def search(query, edition, day="", recent=""):
+            hours = {"2026-12-29": ("2026-12-29T16:00:00Z", "2026-12-29T18:00:00Z", "2026-12-30T08:00:00Z"), "2026-12-30": ("2026-12-30T08:00:00Z", "2026-12-30T16:00:00Z", "2026-12-30T18:00:00Z")}.get(day, ())
+            return [{"title": f"Snapdragon X2 laptop story {h}", "url": "https://a.b/" + h, "at": h, "source": "s", "host": "theverge.com", "edition": edition} for h in hours]
+        with mock.patch("crawler.store.now", lambda: datetime.fromisoformat("2026-12-31T00:20+07:00")), mock.patch("crawler.main.now", lambda: datetime.fromisoformat("2026-12-31T00:20+07:00")), \
+                mock.patch.multiple("crawler.fetch", google_news=search, feed=mock.Mock(side_effect=OSError("off")), youtube=mock.Mock(side_effect=OSError("off")), hacker_news=mock.Mock(return_value=[]),
+                                    qualcomm_urls=mock.Mock(return_value=[]), tkdn=mock.Mock(return_value=[])), mock.patch("crawler.main.log"):
+            crawl.collect(self.st, {}, [], 1)
+        self.assertEqual(self.st.d["counts"]["2026-12-30"]["global"]["snapdragon"], 3)  # 01:00, 15:00 (in both searches, counted once) and 23:00 WIB, not the evening before or the night after
+        self.assertEqual(list(self.st.d["counted"]), ["2026-12-30"])
+
 
 class Text(unittest.TestCase):
     def test_ai_may_not_add_numbers(self):
         self.assertTrue(ai.grounded("Revenue fell 26% to $5.14 billion", "26% ... 5.14 ..."))
         self.assertFalse(ai.grounded("Revenue fell 30%", "26%"))
         self.assertTrue(ai.grounded("1.500 karyawan", "1,500 employees"))
+
+    def test_headlines_in_title_case(self):
+        self.assertEqual(ai.headline_case("Indonesian Coverage of Qualcomm Rises slightly amid new vivo and iQOO phones"), "Indonesian Coverage of Qualcomm Rises Slightly amid New vivo and iQOO Phones")
 
     def test_bulletin_without_data(self):
         for b in C.BRANDS:
