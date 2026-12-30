@@ -42,30 +42,37 @@ def _find(lite: bool) -> list[str]:
             n = m["name"].removeprefix("models/")
             if "flash" in n and "generateContent" in m.get("supportedGenerationMethods", []) and not any(w in n for w in SKIP):
                 names.append(n)
-        ver = lambda n: float((re.search(r"(\d+(?:\.\d+)?)", n) or [0, 0])[1])  # noqa: E731
-        names.sort(key=lambda n: (("lite" in n) != lite, -ver(n), "preview" in n or "exp" in n, n))
+        names.sort(key=lambda n: (("lite" in n) != lite, -_version(n), "preview" in n or "exp" in n, n))
         _models[lite] = names[:5]
     return _models[lite]
 
 
-def ask(prompt: str, schema: dict, lite: bool = True) -> dict | None:
-    """One JSON answer, or None. Tries the next model when one is busy, retired or out of free quota."""
+def _version(model: str) -> float:
+    return float((re.search(r"(\d+(?:\.\d+)?)", model) or [0, 0])[1])
+
+
+def ask(prompt: str, schema: dict, lite: bool = True, timeout: int = 120, most: int = 5) -> dict | None:
+    """One JSON answer, or None. Tries the next model (up to `most`) when one is busy, retired or out of free quota."""
     global _next
-    for m in [m for m in models(lite) if _strikes.get(m, 0) < 3]:
+    for m in [m for m in models(lite) if _strikes.get(m, 0) < 3][:most]:
         with _lock:
             start = max(time.time(), _next)
             _next = start + SPACING
         time.sleep(max(0, start - time.time()))
         busy = True
         try:
-            r = session().post(f"{API}/models/{m}:generateContent", headers=_head(), timeout=150, json={
-                "contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json", "responseSchema": schema}})
+            conf = {"temperature": 0.2, "responseMimeType": "application/json", "responseSchema": schema}
+            for think in ({"thinkingConfig": {"thinkingLevel": "low"} if _version(m) >= 3 else {"thinkingBudget": 0}}, {}):  # long thinking runs into the time limit
+                r = session().post(f"{API}/models/{m}:generateContent", headers=_head(), timeout=timeout, json={"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {**conf, **think}})
+                if r.status_code != 400:
+                    break
             if r.ok:
                 return json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
             print(f"  AI: {m} answered {r.status_code}")
             busy = r.status_code >= 500 or (r.status_code == 429 and "PerDay" not in r.text)  # a daily limit or a retired model won't change today
         except Exception as e:  # noqa: BLE001 - AI is optional
             print(f"  AI: {m} failed ({type(e).__name__})")
+            _strikes[m] = _strikes.get(m, 0) + 1  # waiting for nothing costs the most time, so it counts double
         _strikes[m] = _strikes.get(m, 0) + (1 if busy else 3)
     return None
 
@@ -149,7 +156,8 @@ def bulletin(name: str, facts: str) -> dict | None:
     if not on():
         return None
     one = {"type": "OBJECT", "properties": {"headline": S, "points": {"type": "ARRAY", "items": S}, "watch": S}, "required": ["headline", "points", "watch"]}
-    got = ask(BULLETIN.replace("{name}", name) + facts, {"type": "OBJECT", "properties": {k: one for k in LANGS}, "required": list(LANGS)}, lite=False)
+    text, schema = BULLETIN.replace("{name}", name) + facts, {"type": "OBJECT", "properties": {k: one for k in LANGS}, "required": list(LANGS)}
+    got = ask(text, schema, lite=False, most=3) or ask(text, schema, most=2)
     if not isinstance(got, dict):
         return None
     ok = {}

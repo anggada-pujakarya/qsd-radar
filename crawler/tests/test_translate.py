@@ -67,7 +67,7 @@ class Flow(unittest.TestCase):
     def test_a_wrong_answer_is_asked_again_and_nothing_twice(self):
         calls = []
 
-        def gemini(prompt, schema, lite=True):
+        def gemini(prompt, schema, lite=True, **_):
             batch = __import__("json").loads(prompt[prompt.rindex("\n\n") + 2:])
             calls.append(batch)
             out = []

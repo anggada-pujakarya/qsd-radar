@@ -220,10 +220,13 @@ def run(args) -> dict:
     shown, memory = {**pay, "competitors": rivals, "partners": sponsors, "signals": leaks}, st.d.setdefault("translations", {})
     translated = translate.run(memory, shown, min(time.time() + 9 * 60, T0 + 20 * 60), log)
     translate.fill(memory, shown)
-    if st.d["bulletins"].get("day") != today or args.fresh:
-        moves = {b: [m["t"] for x in rivals["list"] if b in x["groups"] for m in x["moves"][:2]] for b in C.BRANDS}
-        st.d["bulletins"].update(latest={b: bulletin.write(pay[b], moves[b]) for b in C.BRANDS}, day=today)
-        log("Bulletins written: " + ", ".join(f"{b} ({st.d['bulletins']['latest'][b]['by']})" for b in C.BRANDS))
+    latest, new_day = st.d["bulletins"].setdefault("latest", {}), st.d["bulletins"].get("day") != today or args.fresh
+    due = [b for b in C.BRANDS if new_day or b not in latest or (ai.on() and latest[b]["by"] == "auto")]  # AI was busy last time: try again
+    if due:
+        moves = {b: [m["t"] for x in rivals["list"] if b in x["groups"] for m in x["moves"][:2]] for b in due}
+        latest.update({b: bulletin.write(pay[b], moves[b]) for b in due})
+        st.d["bulletins"]["day"] = today
+        log("Bulletins written: " + ", ".join(f"{b} ({latest[b]['by']})" for b in due))
     for b in C.BRANDS:
         pay[b]["bulletin"] = st.d["bulletins"]["latest"][b]
         for x in pay[b]["top"]:
