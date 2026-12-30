@@ -205,6 +205,9 @@ def run(args) -> dict:
         return {}
     st, conf = Store(unpack(start["state"]) if start.get("state") else None), start.get("config") or {}
     fixed = st.correct(start.get("corrections"))
+    gone = st.clean(frozenset(split(conf.get("BLOCKED_SITES"))))
+    if gone:
+        log(f"{gone} stored pages were not news and are taken out")
     status, certs, posts = collect(st, conf, start.get("sources") or [], args.backfill)
     st.cluster()
     ai.STOP = T0 + 28 * 60
@@ -245,8 +248,11 @@ def run(args) -> dict:
                          "weeks": [{k: w[k] for k in ("id", "from", "to", "files")} for w in st.d["bulletins"]["weeks"].values()]}}
     rows = sheet_rows(st)
     if files:
-        rows["Bulletins"] = [[f"{week['id']}:{b}", week["id"], f"{week['from']} to {week['to']}", C.BRAND_NAMES[b], pay[b]["bulletin"]["text"]["en"]["headline"],
-                              "\n".join(pay[b]["bulletin"]["text"]["en"]["points"]), pay[b]["bulletin"]["text"]["en"]["watch"]] for b in C.BRANDS]
+        rows["Bulletins"] = []
+        for b in C.BRANDS:
+            for tail, name, x in (("", "", pay[b]), (":id", ", Indonesia", pay[b]["places"]["id"]), (":global", ", Other Countries", pay[b]["places"]["global"])):
+                x = x["bulletin"]["text"]["en"]
+                rows["Bulletins"].append([f"{week['id']}:{b}{tail}", week["id"], f"{week['from']} to {week['to']}", C.BRAND_NAMES[b] + name, x["headline"], "\n".join(x["points"]), x["watch"]])
     for a in raised:
         a.pop("new", None)
     entry = {"at": iso(now()), "new": len(st.new), "failed": [s["name"] for s in status if not s["ok"]], "seconds": round(time.time() - T0), "ai": read, "translated": translated["done"], "waiting": translated["left"], "corrected": fixed}

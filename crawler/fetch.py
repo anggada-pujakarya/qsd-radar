@@ -88,6 +88,8 @@ def _tag(e) -> str:
 
 def parse_feed(content: bytes, hours: float = 0) -> list[dict]:
     """RSS or Atom, read with the standard library."""
+    if re.match(rb"\s*<(?:!doctype html|html)\b", content[:300], re.I):
+        raise ValueError("the site sent a web page instead of its feed")
     try:
         root = ET.fromstring(content)
     except ET.ParseError:

@@ -20,6 +20,7 @@ from .store import language_of
 from .words import LANGS
 
 VERSION = 1  # raise it to translate everything again after a change of rules
+CHECKS = 2  # raise it after a change of the checks: only the texts that were refused get a new chance
 TRIES = 4
 _t2s, _tw2sp = OpenCC("t2s"), OpenCC("tw2sp")
 
@@ -63,7 +64,7 @@ NAMES |= {"Apple": re.compile(r"\bApple\b|苹果", re.A), "Arm": re.compile(r"\b
 CORE = ("Snapdragon", "Qualcomm", "Dragonwing", "MediaTek", "Dimensity", "Exynos", "Kirin", "NVIDIA", "Intel", "AMD")  # must never appear out of nowhere
 PAIR = re.compile(r"(?:\bQualcomm|高通)(?:'s|’s)?[®™]?\s*(?=Snapdragon|骁龙)", re.I | re.A)  # the brand rule: never "Qualcomm Snapdragon"
 
-UNITS = [(re.compile(r"\s*-?\s*(?:" + p + ")"), v) for p, v in (
+UNITS = [(re.compile(r"(?:\s*(?:-|–|~|至|到|to|hingga|sampai|đến)\s*(?:Rp|RM|US\$|\$)?\s*\d+(?:[.,]\d+)*)?\s*-?\s*[多余]?(?:" + p + ")"), v) for p, v in (
     (r"万亿|(?i:nghìn tỷ|trillion|triliun)", 1e12), (r"亿", 1e8), (r"(?i:tỷ|tỉ|billion|miliar|bn\b)|B\b", 1e9), (r"万", 1e4), (r"(?i:triệu|million|juta|jt\b|mn\b|megapi[xk]sel|megapixel|mp\b)|M\b", 1e6),
     (r"千|(?i:nghìn|ngàn|thousand|ribu|rb\b|k\b)", 1e3), (r"百", 1e2))]
 NUM = re.compile(r"\d+(?:[.,]\d+)*")
@@ -73,6 +74,7 @@ SMALL = {1: r"首|第一|一|单|上半|\b(?:first|one|single|satu|pertama|một
 MONTH = ("jan|januari", "feb|februari", "mar|maret|mac", "apr|april", "may|mei", "jun|june|juni", "jul|july|juli|julai", "aug|agu|ags|ogos", "sep|sept", "oct|okt", "nov", "dec|des|dis")
 SMALL = {n: re.compile("|".join(filter(None, (SMALL.get(n, ""), rf"\b(?:{MONTH[n - 1]})[a-z]*\b"))), re.I) for n in range(1, 13)}
 MODEL = re.compile(r"[A-Za-z]+\d[A-Za-z0-9]*", re.A)
+NO_MODEL = re.compile(r"(?:Rp|RM|IDR|USD|US|NT|FY|CY|Gen|Ver|v)\d+(?:rb|jt|k|m|b|bn)?|[HQ][1-4]", re.I | re.A)  # prices, years and quarters; their numbers are checked anyway
 
 
 def value(s: str) -> list[float]:
@@ -82,11 +84,13 @@ def value(s: str) -> list[float]:
 
 
 def readings(s: str) -> list[set[float]]:
-    """Each number, both as written and with the unit behind it: 2亿 can be 2 or 200,000,000."""
+    """Each number, both as written and with the unit behind it: 2亿 can be 2 or 200,000,000. In "2-3 juta" the unit counts for both."""
     out = []
     for m in NUM.finditer(s):
         times = next((v for p, v in UNITS if p.match(s, m.end())), 1)
-        out += [{round(v, 6), round(v * times, 6)} for v in value(m[0])]
+        exact = [float(m[0].replace(",", "."))] if times >= 1e6 and re.fullmatch(r"\d{1,3}[.,]\d{3}", m[0]) else []  # 2,699 juta is 2.699 million
+        exact += [2000 + float(m[0])] if re.search(r"\b[FC]Y$", s[:m.start()], re.I) and len(m[0]) == 2 else []  # FY26 is fiscal 2026
+        out += [{round(x, 6) for y in (v, *exact) for x in (y, y * times)} for v in value(m[0])]
     return out
 
 
@@ -122,7 +126,7 @@ def fault(original: str, lang: str, text: str, to: str) -> str:
     new = [n for n in CORE if NAMES[n].search(b) and not NAMES[n].search(a)]
     if new:
         return "these names are not in the original: " + ", ".join(new)
-    models = [m for m in MODEL.findall(a) if not re.fullmatch(r"[HQ][1-4]", m, re.I) and squeeze(m) not in squeeze(b)]
+    models = [m for m in MODEL.findall(a) if not NO_MODEL.fullmatch(m) and squeeze(m) not in squeeze(b)]
     if models:
         return "these model names changed: " + ", ".join(models)
     lost, added = missing(a, b), missing(b, a)
@@ -204,6 +208,8 @@ def run(memory: dict, pay: dict, until: float, log=print) -> dict:
             m = memory[key(s)] = {"v": VERSION, "l": lang, "n": 0}
             if lang == "zh" and simplified(s) != s:
                 m["zh"] = simplified(s)
+        if m.get("c") != CHECKS:
+            m.update(c=CHECKS, n=0)
         if lang != "en" and m["l"] == "en":  # filed as English before, by mistake
             m.update(l=lang, n=0)
             m.pop(lang, None)

@@ -99,6 +99,9 @@ OTHER_NAMES = rx(r"snapdragon (?:books?|press|theat(?:re|er)|school|farm|cafe|re
 NOT_NEWS = rx(r"benchmarks and specs|application processor tsmc|floorplan analysis|\bpmic\b|holding history|statistics [–-] |tokenized|\bto idr\b|derivatives\)"
               r"|harga .{0,40}hari ini|\bprice targe|stock price today|\bprocessor (?:essentials|analysis)|digital floorplan|^mediatek dimensity \d{4}x?$"
               r"|open source firmware|drop in office hours|privacy notice|start workflow|artifact release|redeem codes?|\+ ?FAQ$|\bFAQ$|选购FAQ|討論牆|讨论区|即時報價|股吧|^\$\S+ \(\w+\.US\)")
+# A headline that is only a product name is a page of a chip database, such as "Qualcomm Snapdragon 425 SoC". Something about it must be said to be news.
+ONLY_A_NAME = rx(r"^(?:(?:qualcomm|mediatek|samsung|apple|arm|hisilicon|nvidia|intel|amd|unisoc|snapdragon|adreno|exynos|dimensity|helio|kirin|mali|geforce|radeon|hexagon"
+                 r"|(?:mobile|compute)? ?platform|soc|gpu|cpu|npu|modem|benchmarks?|specs|and|gen|elite|extreme|plus|pro|max|ultra|lite|series|leading|version|[a-z]{0,4}\d[\w.+]*|[a-z])(?:[\s/()-]+|$))+$")
 BLOCKED_SOURCES = {  # (Sheet) spun or machine-translated copies and stock-ticker farms seen on 30 Dec 2026
     "kalkine.com", "kalkine.ca", "kalkinemedia.com", "kalkine.com.au", "kalkine.co.uk", "fourweekmba.com", "shattered.io", "vietnam.vn",
     "news.lavx.hu", "lavx.hu", "meteoraweb.com", "tech-insider.org", "ts2.tech", "gate.com", "bitget.com", "techinsights.com",

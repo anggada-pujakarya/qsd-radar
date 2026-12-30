@@ -27,6 +27,25 @@ class Noise(unittest.TestCase):
         self.assertTrue(K.noise("Google Tensor G6 Processor - Benchmarks and Specs", "", "notebookcheck.net"))
         self.assertEqual(K.noise("Xiaomi Mi 11 launched with Snapdragon 888", "", "somewhere.com.np"), "old story")
 
+    def test_chip_database_pages(self):
+        for t in ("Qualcomm Snapdragon 425 SoC", "Qualcomm Adreno 840 V Series", "Qualcomm Snapdragon S4 Plus APQ8060A", "Mediatek Helio P10 MT6755 SoC Benchmarks", "Samsung Exynos 2700",
+                  "Snapdragon-8-Elite-Extreme-Gen-7-Platform", "Qualcomm Adreno X2-85", "Qualcomm Snapdragon 821 MSM8996 Pro SoC"):
+            self.assertEqual(K.noise(t, "", "notebookcheck.net"), "not news", t)
+        for t in ("Snapdragon 8 Elite Extreme Gen 7 Pangkas Bandwidth Memori", "Snapdragon 7 Gen 6 Leaks", "Snapdragon 8 Elite Gen 6 vs Dimensity 9600", "Dimensity 7300 Ultra Setara dengan Chipset Ini", "骁龙 8 Elite Gen 6 发布"):
+            self.assertEqual(K.noise(t, "", "notebookcheck.net"), "", t)
+
+    def test_stored_pages_are_taken_out_and_the_day_is_counted_again(self):
+        st, day = Store(), iso(now() - timedelta(days=3))
+        for t in ("Snapdragon 7 Gen 6 Leaks", "Xiaomi 18 Pro With Snapdragon Arrives"):
+            st.add({"title": t, "url": "https://a.b/" + t[:3], "at": day, "host": "notebookcheck.net", "source": "Notebookcheck"})
+        first = next(iter(st.d["articles"].values()))
+        st.d["counts"] = {F.wib_day(day): {"global": {"snapdragon": 9, "mediatek": 4}, "id": {"snapdragon": 5}}}
+        self.assertEqual(st.clean(), 0)
+        first["t"] = "Qualcomm Snapdragon 425 SoC"
+        self.assertEqual((st.clean(), len(st.d["articles"])), (1, 1))
+        self.assertEqual(st.d["counts"][F.wib_day(day)], {"global": {"mediatek": 4}, "id": {"snapdragon": 5}})
+        self.assertEqual((st.clean(frozenset({"notebookcheck.net"})), len(st.d["articles"])), (1, 0))
+
 
 class Brands(unittest.TestCase):
     def test_sections(self):
@@ -271,6 +290,10 @@ class Text(unittest.TestCase):
         atom = b'<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>T</title><link rel="alternate" href="https://a.b/d"/><updated>2026-12-29T17:00:00+07:00</updated></entry></feed>'
         self.assertEqual(F.parse_feed(rss)[0], {"title": "A & B", "url": "https://a.b/c", "text": "Hi", "at": "2026-12-29T10:00:00Z", "source": "", "source_url": ""})
         self.assertEqual((F.parse_feed(atom)[0]["url"], F.parse_feed(atom)[0]["at"]), ("https://a.b/d", "2026-12-29T10:00:00Z"))
+
+    def test_a_web_page_is_not_a_feed(self):
+        with self.assertRaisesRegex(ValueError, "web page"):
+            F.parse_feed(b"<!DOCTYPE html><html><head><meta charset=utf-8><body>One moment, please...</body></html>")
 
     def test_tkdn_page(self):
         rows = F.parse_tkdn((HERE / "tkdn.html").read_text(), "xiaomi")

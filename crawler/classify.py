@@ -78,7 +78,7 @@ def noise(title: str, text: str, domain: str, blocked: set[str] = frozenset()) -
     d = root_domain(domain)
     if d in C.BLOCKED_SOURCES or d in blocked or (domain or "").removeprefix("www.") in blocked:
         return "blocked source"
-    if C.NOT_NEWS.search(title):
+    if C.NOT_NEWS.search(title) or C.ONLY_A_NAME.search(title.strip()):
         return "not news"
     if tier(domain) == 3 and C.OLD_NEWS.search(title) and re.search(r"launch|unveil|announc|debut|first|to be|soon|meluncur|rilis", title, re.I):
         return "old story"

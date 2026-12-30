@@ -22,6 +22,10 @@ GOOD = [  # original, its language, (English, Indonesian, Chinese)
      "Keempat model Samsung Galaxy S27 bocor: Pro berlayar 6,5 inci, Ultra kabarnya sepenuhnya memakai chip Qualcomm", "三星 Galaxy S27 系列四款机型全数曝光!Pro 版搭载 6.5 英寸屏幕,Ultra 传全面采用高通芯片")),
     ("Harga iQOO 16 di Indonesia Mulai Rp 21 Jutaan, Pakai Snapdragon 8 Elite Extreme Gen 6", "id", ("iQOO 16 price in Indonesia starts in the Rp21 million range, with Snapdragon 8 Elite Extreme Gen 6", "", "iQOO 16 印尼售价 2100 万印尼盾起，搭载骁龙 8 Elite Extreme Gen 6")),
     ("Analyst sees Qualcomm's handset chip revenue falling to $11 billion in 2027", "en", ("", "Analis memperkirakan pendapatan chip ponsel Qualcomm turun menjadi $11 miliar pada 2027", "分析师预计高通手机芯片营收 2027 年将降至 110 亿美元")),
+    ("4 Rekomendasi HP Xiaomi RAM 8 GB Snapdragon, Harga Mulai Rp2,699 Juta", "id", ("4 Recommended Xiaomi Phones With 8 GB of RAM and Snapdragon, Prices From Rp2.699 Million", "", "4 款推荐的小米骁龙手机：8 GB 内存，售价 269.9 万印尼盾起")),
+    ("7 HP Snapdragon RAM 6 GB, Harga Mulai Rp2 Jutaan", "id", ("7 Snapdragon Phones With 6 GB of RAM, From the Rp2 Million Range", "", "7 款 6 GB 内存骁龙手机，售价 200 多万印尼盾起")),
+    ("HP Snapdragon Terbaik Harga Rp2-3 Juta", "id", ("Best Snapdragon Phones for Rp2-3 Million", "", "200 万至 300 万印尼盾的最佳骁龙手机")),
+    ("Qualcomm FY26 Automotive Revenue Tops $1.2B", "en", ("", "Pendapatan Otomotif Qualcomm pada Tahun Fiskal 2026 Melampaui $1,2 Miliar", "高通 2026 财年汽车业务营收突破 12 亿美元")),
 ]
 BAD = [  # original, its language, target, a wrong translation, what is wrong
     ("pin 8.000 mAh, chip Snapdragon 4 Gen 2", "vi", "en", "80,000 mAh battery, Snapdragon 4 Gen 2 chip", "numbers differ"),
@@ -32,6 +36,8 @@ BAD = [  # original, its language, target, a wrong translation, what is wrong
     ("Moto G88 lộ trọn bộ cấu hình", "vi", "en", "Moto G88 with Snapdragon leaks in full", "not in the original: Snapdragon"),
     ("Chip Snapdragon mới ra mắt hôm nay", "vi", "id", "Chip Snapdragon mới ra mắt hôm nay", "Vietnamese"),
     ("高通发布新芯片", "zh", "id", "Qualcomm 发布 chip baru", "Chinese letters"),
+    ("HP Snapdragon Harga Rp2 Jutaan", "id", "en", "Snapdragon Phones From Rp3 Million", "numbers differ"),
+    ("Redmi A8 Pro 5G Segera Meluncur", "id", "en", "Redmi A9 Pro 5G Launches Soon", "model names changed"),
     ("Qualcomm unveils a new chip", "en", "zh", "Qualcomm unveils a new chip", "not in Chinese"),
     ("Snapdragon X2 Elite laptop costs less now", "en", "id", "Snapdragon X2 Elite laptop costs less now", "not translated"),
 ]

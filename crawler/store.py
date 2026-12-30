@@ -154,6 +154,20 @@ class Store:
                 n += 1
         return n
 
+    def clean(self, blocked: frozenset = frozenset()) -> int:
+        """Take out stories that today's rules or the Sheet's blocked sites leave out, and count their days again."""
+        arts, out = self.d["articles"], 0
+        for i, a in list(arts.items()):
+            if a["k"] != "news" or "admin" in (a.get("by") or {}).values() or K.noise(a["t"], "", a["h"], blocked) not in ("not news", "blocked source"):
+                continue
+            day = wib_day(a["d"])
+            if day >= str(now().astimezone(WIB).date() - timedelta(days=30)):  # older days are no longer counted again, so they keep what they have
+                for b in a["b"]:
+                    self.d["counts"].get(day, {}).get(a["r"], {}).pop(b, None)
+            del arts[i]
+            out += 1
+        return out
+
     # --- share of voice ---
     def missing_days(self, back: int, jobs: list[tuple]) -> list[tuple]:
         """(day, region, key) not counted yet, newest first. Today is never counted: it isn't over."""
