@@ -1,12 +1,17 @@
 name: Source test
 
 # Asks every news source once and lists which ones answer. It stores and sends nothing.
-# Runs by itself when the list of sources changes. Use it when the Android app shows a source with a problem.
+# Runs by itself when the list of sources changes. Use it when the Android app shows a source with a problem,
+# or fill in addresses to see whether a new site has a feed that works.
 on:
   push:
     branches: [main]
     paths: ['crawler/config.py', 'crawler/fetch.py', 'crawler/sources.py', '.github/workflows/sources.yml']
   workflow_dispatch:
+    inputs:
+      addresses:
+        description: 'Optional: site or feed addresses to try before you add them, with a space between them'
+        default: ''
 
 permissions:
   contents: read
@@ -21,4 +26,6 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -q -r crawler/requirements.txt
-      - run: python -m crawler.sources
+      - run: python -m crawler.sources $ADDRESSES
+        env:
+          ADDRESSES: ${{ inputs.addresses }}
