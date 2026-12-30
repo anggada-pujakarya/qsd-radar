@@ -1,0 +1,24 @@
+name: Source test
+
+# Asks every news source once and lists which ones answer. It stores and sends nothing.
+# Runs by itself when the list of sources changes. Use it when the Android app shows a source with a problem.
+on:
+  push:
+    branches: [main]
+    paths: ['crawler/config.py', 'crawler/fetch.py', 'crawler/sources.py', '.github/workflows/sources.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q -r crawler/requirements.txt
+      - run: python -m crawler.sources

@@ -37,7 +37,7 @@ jobs:
       - id: ready
         run: |
           if [ -n "$ENGINE_URL" ] && [ -n "$CRAWLER_KEY" ]; then echo "yes=1" >> "$GITHUB_OUTPUT"
-          else echo "::notice::Not set up yet: add the variable ENGINE_URL and the secret CRAWLER_KEY. See README, step 3."; fi
+          else echo "::notice::Not set up yet: add the variable ENGINE_URL and the secret CRAWLER_KEY. See README, step 2."; fi
       - if: steps.ready.outputs.yes
         uses: actions/checkout@v4
       - if: steps.ready.outputs.yes

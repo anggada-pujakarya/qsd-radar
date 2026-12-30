@@ -62,7 +62,7 @@ Then **Settings → Pages → Source: GitHub Actions**.
 - **Add or check facts:** edit the tabs Events, Upcoming Tech, Milestones, Devices, Online Partners, Offline Stores, Official
   Channels, Partners And Sponsors and Social Log. Set *Status* to `Verified` once you have checked a row. The site follows within
   five minutes.
-- **Switch a source off:** write `No` in the column *Active* of the Sources tab.
+- **Switch a source off:** write `No` in the column *Active* of the Sources tab. **Actions → Source test** shows which ones answer.
 
 ## Keep it running, or stop it
 
