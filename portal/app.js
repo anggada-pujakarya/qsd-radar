@@ -130,7 +130,8 @@ const tip = $('#tip');
 function showTip(ev) {
   const el = ev.target.closest && ev.target.closest('[data-tip]');
   if (!el) { tip.hidden = true; return; }
-  tip.textContent = el.dataset.tip || el.getAttribute('data-tip'); tip.hidden = false;
+  const { tip: text, head, mood, tone, foot } = el.dataset, part = (tag, cls, ...inside) => { const x = document.createElement(tag); x.className = cls; x.append(...inside); return x; };
+  tip.replaceChildren(...(head ? [part('b', 'tiphead', `${head} · `, part('span', tone, mood))] : []), text, ...(foot ? [part('cite', 'tipfoot', foot)] : [])); tip.hidden = false;
   const r = el.getBoundingClientRect(), x = ev.clientX ?? r.left + r.width / 2, y = ev.clientY ?? r.top;
   tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, x - tip.offsetWidth / 2)) + 'px';
   tip.style.top = (y - tip.offsetHeight - 14 < 8 ? y + 18 : y - tip.offsetHeight - 14) + 'px';

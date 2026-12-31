@@ -1,4 +1,4 @@
-"""The bulletins of each brand: the past 7 days in a few lines, one for Indonesia and one for all other countries. Refreshed every morning, kept once a week."""
+"""The bulletins of each brand: the past 7 days in a few lines, one for Indonesia and one for Global (all other countries). Refreshed every morning, kept once a week."""
 from concurrent.futures import ThreadPoolExecutor
 
 from . import ai
@@ -60,13 +60,13 @@ def _headline(p: dict, r: str, i: int) -> str:
         want = "id" if LANGS[i] == "id" else "en"  # a headline the reader can read, when there is one
         a = next((x for x in top if x["l"] == want or (x.get("tt") or {}).get(LANGS[i])), top[0])
         return (a.get("tt") or {}).get(LANGS[i]) or a["t"]
-    return QUIET_HEAD[i].format(name=C.BRAND_NAMES[p["brand"]], place=PLACE[r][i])
+    return QUIET_HEAD[r][i].format(name=C.BRAND_NAMES[p["brand"]])
 
 
 def facts(p: dict, rivals: list[str], r: str) -> str:
     t, top = template(p, r)["en"], p["places"][r]["top"]
     said = lambda a: (a.get("tt") or {}).get("en") or a["t"]  # noqa: E731
-    lines = [f"PLACE: media {IN[r][0]} only", "", "NUMBERS (past 7 days):", *t["points"], "", "TOP HEADLINES (mood: 1 good, 0 neutral, -1 bad for this brand):"]
+    lines = [f"PLACE: coverage {IN[r][0]} only", "", "NUMBERS (past 7 days):", *t["points"], "", "TOP HEADLINES (mood: 1 good, 0 neutral, -1 bad for this brand):"]
     lines += [f"- [{a['st']}, mood {a['sn']}, {a['s']}, {a['d'][:10]}] {said(a)}" for a in top]
     lines += [f"- [{a['st']}, mood {a['sn']}, {a['s']}] {said(a)}" for a in [x for x in p["news"] if x["r"] == r][:14] if a["id"] not in {x["id"] for x in top}]
     if r == "global":  # headquarters posts are not Indonesian news

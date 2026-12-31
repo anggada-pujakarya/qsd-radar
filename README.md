@@ -15,9 +15,9 @@ crawler, every 3 hours →  private Sheet + Drive folder    →   website (GitHu
   technology, business and trade media and company newsrooms, YouTube channels, Hacker News, Qualcomm's own pages and Indonesia's
   public certificate register. It filters out other meanings of "Snapdragon", judges sentiment, counts share of voice, and writes
   the bulletins, alerts and the weekly PDF.
-- **Indonesia and Other Countries** are always kept apart: each has its own mentions, sentiment, share of voice, stories and weekly
+- **Indonesia and Global** (every other country) are always kept apart: each has its own mentions, sentiment, share of voice, stories and weekly
   bulletin. A story belongs to Indonesia when the medium is Indonesian or the headline is written in Indonesian. The website, the app
-  and the PDF open with Indonesia; one tap shows other countries, or both side by side.
+  and the PDF open with Indonesia; one tap shows Global, or both side by side.
 - **Asia Watch**: stories found only in media from China, Taiwan, Hong Kong, Malaysia, Vietnam or India. They are shown apart and
   never change the figures of either.
 - **Engine** (`backend/Code.gs`): lives in your Sheet. It keeps the data private and decides who may see what.

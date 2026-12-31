@@ -38,11 +38,11 @@ export function shareBars(d, brand) {
     <p class="note">${t(`${num(d.total)} mentions over ${d.days} days`, `${num(d.total)} penyebutan dalam ${d.days} hari`, `${d.days} 天内共 ${num(d.total)} 次提及`)}${d.capped ? t('. Busy days are capped at 100 per name.', '. Hari yang sangat ramai dibatasi 100 per nama.', '。高峰日每个名称上限为 100 次。') : ''}</p>`;
 }
 
-/** 30-day share of voice: Indonesia, other countries, or both. */
+/** 30-day share of voice: Indonesia, global (every other country), or both. */
 export function shareTrend(tr, brand, place = 'all') {
   const show = (place === 'all' ? ['global', 'id'] : [place]).filter(r => tr[r].some(v => v !== null)), both = show.length > 1;
   if (!show.length) return '';
-  const c = HUE[brand], names = { id: word('Indonesia'), global: word('Other Countries') }, look = r => (r === 'global' && both ? ['#7C8BA5', '5 4'] : [c, '']), some = i => show.some(r => tr[r][i] !== null);
+  const c = HUE[brand], names = { id: word('Indonesia'), global: word('Global') }, look = r => (r === 'global' && both ? ['#7C8BA5', '5 4'] : [c, '']), some = i => show.some(r => tr[r][i] !== null);
   const draw = (w, h) => {
     const L = 34, R = both ? 118 : 16, T = 10, B = 24, max = Math.max(10, Math.ceil(Math.max(...show.flatMap(r => tr[r])) / 20) * 20), n = tr.days.length;
     const x = i => L + (w - L - R) * i / (n - 1), y = v => T + (h - T - B) * (1 - v / max);
@@ -98,14 +98,14 @@ export function moodBar(x, slim) {
     ${slim ? '' : html`<small><b>${x.pos}</b> ${mood(1)} · <b>${x.neu}</b> ${mood(0)} · <b>${x.neg}</b> ${mood(-1)}</small>`}</div>`;
 }
 
-/** Front page: each brand's share in Indonesia next to its share in other countries. */
+/** Front page: each brand's share in Indonesia next to its global share. */
 export function shareCompare(homes) {
   const rows = BRANDS.filter(b => homes[b]).map(b => ({ b, id: homes[b].sov.id, gl: homes[b].sov.global }));
   const val = d => (d && d.total ? d.rows[0].share : null), all = rows.flatMap(r => [val(r.id), val(r.gl)]).filter(v => v !== null), top = Math.max(10, ...all);
   const line = (label, v, c, soft) => html`<div class="cmpline" data-tip="${label}: ${pct(v)}"><span>${label}</span><span class="htrack"><i style="width:${v === null ? 0 : Math.max(0.8, 100 * v / top)}%;background:${c};opacity:${soft ? 0.45 : 1}"></i></span><b>${pct(v)}</b></div>`;
   return html`<div class="cmp">${rows.map(r => html`<div><h4><i class="dot" style="background:${HUE[r.b]}"></i>${NAME[r.b]}</h4>${val(r.id) === null && val(r.gl) === null
     ? html`<p class="empty small">${t('Counting started on the first day of this radar. The first full figures come after a week.', 'Penghitungan dimulai sejak hari pertama radar ini. Angka lengkap tersedia setelah satu pekan.', '统计从雷达首日开始，一周后显示完整数据。')}</p>`
-    : html`${line(word('Indonesia'), val(r.id), HUE[r.b])}${line(word('Other Countries'), val(r.gl), HUE[r.b], true)}`}</div>`)}</div>`;
+    : html`${line(word('Indonesia'), val(r.id), HUE[r.b])}${line(word('Global'), val(r.gl), HUE[r.b], true)}`}</div>`)}</div>`;
 }
 
 /** The radar: every dot is a story from the last 7 days. Closer to the middle is newer, larger is covered by more media. Filled is Indonesia, a ring is another country. */
@@ -115,7 +115,7 @@ export function radar(homes) {
   const dots = list.flatMap((b, k) => (homes[b].blips || []).map((a, i, all) => {
     const ang = sector * k + sector * (i + 0.5) / all.length - 90 + ((parseInt(a.id.slice(0, 4), 16) % 9) - 4), r = ring((Date.now() - Date.parse(a.d)) / 864e5), rad = ang * Math.PI / 180;
     const x = C + r * Math.cos(rad), y = C + r * Math.sin(rad), size = 4 + Math.min(5, 1.8 * Math.sqrt((a.n || 1) - 1) + (a.sn ? 1 : 0));
-    return `<a href="${e(a.u)}" target="_blank" rel="noopener noreferrer" class="blip" data-tip="${NAME[b]} · ${word(a.r === 'global' ? 'Other Countries' : 'Indonesia')} · ${mood(a.sn)}&#10;${e(said(a))}&#10;${e(a.s)}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="13" fill="transparent"/><circle class="ping" style="animation-delay:${(((ang + 90 + 360) % 360) / 60).toFixed(2)}s;transform-origin:${x.toFixed(1)}px ${y.toFixed(1)}px" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${size.toFixed(1)}" fill="${HUE[b]}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${size.toFixed(1)}" ${a.r === 'global' ? `fill="#fff" stroke="${HUE[b]}" stroke-width="2.5"` : `fill="${HUE[b]}" stroke="#fff" stroke-width="2"`}/></a>`;
+    return `<a href="${e(a.u)}" target="_blank" rel="noopener noreferrer" class="blip" data-tip="${e(said(a))}" data-head="${NAME[b]} · ${word(a.r === 'global' ? 'Global' : 'Indonesia')}" data-mood="${mood(a.sn)}" data-tone="${a.sn > 0 ? 'good' : a.sn < 0 ? 'bad' : 'flat'}" data-foot="${e(a.s)}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="13" fill="transparent"/><circle class="ping" style="animation-delay:${(((ang + 90 + 360) % 360) / 60).toFixed(2)}s;transform-origin:${x.toFixed(1)}px ${y.toFixed(1)}px" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${size.toFixed(1)}" fill="${HUE[b]}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${size.toFixed(1)}" ${a.r === 'global' ? `fill="#fff" stroke="${HUE[b]}" stroke-width="2.5"` : `fill="${HUE[b]}" stroke="#fff" stroke-width="2"`}/></a>`;
   })).join('');
   const lines = list.length > 1 ? list.map((_, k) => { const r = (sector * k - 90) * Math.PI / 180; return `<line x1="${C + 24 * Math.cos(r)}" y1="${C + 24 * Math.sin(r)}" x2="${C + 168 * Math.cos(r)}" y2="${C + 168 * Math.sin(r)}" stroke="#D3DEEE"/>`; }).join('') : '';
   const svg = `<svg viewBox="0 0 360 360" role="img" aria-label="${e(t('Radar of this week\'s stories', 'Radar berita pekan ini', '本周新闻雷达'))}"><circle cx="180" cy="180" r="168" fill="#F6F9FE" stroke="#D3DEEE"/><circle cx="180" cy="180" r="110" fill="none" stroke="#D3DEEE"/><circle cx="180" cy="180" r="60" fill="none" stroke="#D3DEEE"/>${lines}
@@ -125,4 +125,4 @@ export function radar(homes) {
   return Object.assign(html``, { s: svg });
 }
 
-export const keysFor = list => html`<div class="keys">${list.map(b => key(HUE[b], NAME[b]))}<span class="key"><i class="round"></i>${word('Indonesia')}</span><span class="key"><i class="round open"></i>${word('Other Countries')}</span></div>`;
+export const keysFor = list => html`<div class="keys">${list.map(b => key(HUE[b], NAME[b]))}<span class="key"><i class="round"></i>${word('Indonesia')}</span><span class="key"><i class="round open"></i>${word('Global')}</span></div>`;

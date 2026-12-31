@@ -115,7 +115,7 @@ private fun BrandTabs(brand: String, modifier: Modifier, onPick: (String) -> Uni
     }
 }
 
-/** Which stories, figures and summary to show. Indonesia is never mixed with other countries. */
+/** Which stories, figures and summary to show. Indonesia is never mixed with Global. */
 @Composable
 private fun PlaceTabs(place: String, modifier: Modifier, onPick: (String) -> Unit) {
     val lang = LocalLang.current
@@ -186,7 +186,7 @@ private fun StoryCard(a: Story, busy: String?, vm: AppViewModel) {
 @Composable
 private fun Summary(brand: String, s: Section, place: String) {
     val lang = LocalLang.current
-    if (place == "asia") return Note(tr("Media in China, Taiwan, Malaysia, Vietnam and India. Asia Watch is counted on its own and never changes the figures of Indonesia or other countries.", "Media di Tiongkok, Taiwan, Malaysia, Vietnam, dan India. Pantauan Asia dihitung tersendiri dan tidak mengubah angka Indonesia maupun negara lain.", "中国大陆、港台、马来西亚、越南与印度媒体。亚洲观察单独统计，不影响印尼或其他国家和地区的数值。"))
+    if (place == "asia") return Note(tr("Media in China, Taiwan, Malaysia, Vietnam and India. Asia Watch is counted on its own and never changes the figures of Indonesia or Global.", "Media di Tiongkok, Taiwan, Malaysia, Vietnam, dan India. Pantauan Asia dihitung tersendiri dan tidak mengubah angka Indonesia maupun Global.", "中国大陆、港台、马来西亚、越南与印度媒体。亚洲观察单独统计，不影响印尼或全球的数值。"))
     val list = PLACES.filter { place.isEmpty() || it == place }
     list.forEach { r ->
         val k = s.kpi.regions[r]

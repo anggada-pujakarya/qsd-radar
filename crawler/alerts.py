@@ -32,7 +32,7 @@ def check(st: Store, conf: dict | None = None, new_certs: list | None = None, ne
             y = last_days(1)[0]
             n, norm = st.daily(r, b, y, "news"), st.usual(r, b, last_days(15)[:-1])
             if n and norm and n >= lim["ALERT_VOLUME_MIN"] and n >= lim["ALERT_VOLUME_X"] * norm:
-                _put(st, f"volume:{b}:{r}:{y}", b, "volume", "medium", n=n, x=round(n / norm, 1), text="Indonesia" if r == "id" else "Other Countries", place=r)
+                _put(st, f"volume:{b}:{r}:{y}", b, "volume", "medium", n=n, x=round(n / norm, 1), text="Indonesia" if r == "id" else "Global", place=r)
         for a in fresh:
             if a["sn"].get(b) != -1:
                 continue

@@ -9,7 +9,7 @@
 - **$0 to run.** No service that needs a card. Everything must work without Gemini.
 - **Numbers come from code, never from AI.** Missing is a dash, never zero. Share of voice is always labelled an estimate.
   An admin's sentiment correction always wins.
-- **Indonesia (`id`) and Other Countries (`global`)** have their own sentiment, stories and bulletin. Never mix them.
+- **Indonesia (`id`) and Global (`global`, all others)** have their own sentiment, stories and bulletin. Never mix them.
 - **Asia Watch** (`asia`) and newsrooms (`pr`) never count in either.
 - **Sources.** No scraping of Instagram, TikTok, X or marketplaces. Never store names of private people.
 - **Languages.** English first, then Indonesian and Simplified Chinese: `t(en, id, zh)` in the portal, `tr(en, id, zh)`

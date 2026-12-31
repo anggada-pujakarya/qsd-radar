@@ -246,13 +246,13 @@ class Places(unittest.TestCase):
             pay = {b: R.brand_payload(self.st, b) for b in C.BRANDS}
             done = bulletin.refresh(latest, pay, {"list": []}, True)
         self.assertEqual(len(done), 6)
-        self.assertEqual(set(seen), {"in Indonesia", "in other countries"})  # the quiet brands need no AI
+        self.assertEqual(set(seen), {"in Indonesia", "in global media"})  # the quiet brands need no AI
         self.assertIn("resmi meluncur", seen["in Indonesia"])
         self.assertNotIn("struggle with bugs", seen["in Indonesia"])
-        self.assertNotIn("resmi meluncur", seen["in other countries"])
+        self.assertNotIn("resmi meluncur", seen["in global media"])
         t = pay["snapdragon"]["bulletin"]["text"]
-        self.assertTrue(t["en"]["points"][0].startswith("Indonesia: ") and t["en"]["points"][-1].startswith("Other Countries: "))
-        self.assertTrue(t["id"]["points"][-1].startswith("Negara Lain: ") and t["zh"]["points"][-1].startswith("其他国家和地区："))
+        self.assertTrue(t["en"]["points"][0].startswith("Indonesia: ") and t["en"]["points"][-1].startswith("Global: "))
+        self.assertTrue(t["id"]["points"][-1].startswith("Global: ") and t["zh"]["points"][-1].startswith("全球："))
         self.assertEqual([r for r in C.PLACES if pay["snapdragon"]["places"][r]["bulletin"]["by"] == "auto"], list(C.PLACES))
         with mock.patch.object(ai, "on", return_value=True), mock.patch.object(ai, "bulletin", return_value={"en": {"headline": "H", "points": ["a", "b"], "watch": ""}}):
             self.assertEqual(len(bulletin.refresh(latest, pay, {"list": []}, False)), 2)  # only the two that AI could not write last time

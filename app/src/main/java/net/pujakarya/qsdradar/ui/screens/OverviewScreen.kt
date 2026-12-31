@@ -89,7 +89,7 @@ fun OverviewScreen(state: UiState, vm: AppViewModel, expanded: Boolean) {
 @Composable
 fun Stack(content: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
 
-/** Figures, summary and mood of one brand: Indonesia first, then other countries. */
+/** Figures, summary and mood of one brand: Indonesia first, then Global (every other country). */
 @Composable
 private fun BrandCard(brand: String, x: BrandHome, onOpen: (String?) -> Unit) {
     val lang = LocalLang.current
@@ -120,7 +120,7 @@ private fun BrandCard(brand: String, x: BrandHome, onOpen: (String?) -> Unit) {
                     Text(Words.of(r, lang), style = MaterialTheme.typography.labelLarge, color = Ink.Soft)
                     Points(brand, x.places[r]?.bulletin?.text?.get(lang.key), 2)
                     x.kpi.regions[r]?.let { MoodBar(it.mood) }
-                    TextButton({ onOpen(r) }, contentPadding = PaddingValues(0.dp)) { Text(if (r == "id") tr("Open Indonesia News", "Buka Berita Indonesia", "查看印尼新闻") else tr("Open News From Other Countries", "Buka Berita Negara Lain", "查看其他国家和地区新闻")) }
+                    TextButton({ onOpen(r) }, contentPadding = PaddingValues(0.dp)) { Text(if (r == "id") tr("Open Indonesia News", "Buka Berita Indonesia", "查看印尼新闻") else tr("Open Global News", "Buka Berita Global", "查看全球新闻")) }
                 }
             }
             PLACES.firstNotNullOfOrNull { r -> x.places[r]?.top?.firstOrNull()?.why?.let { r to it } }?.let { (r, w) ->

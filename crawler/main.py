@@ -259,7 +259,7 @@ def run(args) -> dict:
     if files:
         rows["Bulletins"] = []
         for b in C.BRANDS:
-            for tail, name, x in (("", "", pay[b]), (":id", ", Indonesia", pay[b]["places"]["id"]), (":global", ", Other Countries", pay[b]["places"]["global"])):
+            for tail, name, x in (("", "", pay[b]), (":id", ", Indonesia", pay[b]["places"]["id"]), (":global", ", Global", pay[b]["places"]["global"])):
                 x = x["bulletin"]["text"]["en"]
                 rows["Bulletins"].append([f"{week['id']}:{b}{tail}", week["id"], f"{week['from']} to {week['to']}", C.BRAND_NAMES[b] + name, x["headline"], "\n".join(x["points"]), x["watch"]])
     for a in raised:
