@@ -18,21 +18,24 @@ val BRANDS = listOf("snapdragon", "qualcomm", "dragonwing")
 
 /** Indonesia ("id") and other countries ("global") are told apart everywhere and never added together. */
 val PLACES = listOf("id", "global")
+/** A percentage or a score needs enough headlines behind it. Same limits as crawler/config.py and portal/core.js. */
+const val MIN_SHARE = 50
+const val MIN_MOOD = 10
 
 @Serializable data class RegionCount(
     val mentions: Int? = null, val before: Int? = null, val n: Int = 0, val pos: Int = 0, val neu: Int = 0, val neg: Int = 0, val net: Int? = null,
     @SerialName("prev_net") val prevNet: Int? = null, val rumours: Int? = null, val sources: Int? = null,
 ) {
     val mood get() = Mood(n, pos, neu, neg, net)
-    /** Fewer than three headlines are too few for a figure. */
-    val fair get() = net.takeIf { n > 2 }
+    val fair get() = net.takeIf { n >= MIN_MOOD }
 }
 @Serializable data class Mood(val n: Int = 0, val pos: Int = 0, val neu: Int = 0, val neg: Int = 0, val net: Int? = null)
 @Serializable data class Kpi(val regions: Map<String, RegionCount> = emptyMap(), val all: Mood = Mood(), @SerialName("prev_net") val prevNet: Int? = null, val rumours: Int = 0, val sources: Int = 0)
 
 @Serializable data class ShareRow(val k: String = "", val name: String = "", val n: Int = 0, val share: Double = 0.0)
 @Serializable data class Share(val total: Int = 0, val rows: List<ShareRow> = emptyList()) {
-    fun of(brand: String): Double? = if (total > 0) rows.firstOrNull { it.k == brand }?.share else null
+    val enough get() = total >= MIN_SHARE
+    fun of(brand: String): Double? = if (enough) rows.firstOrNull { it.k == brand }?.share else null
 }
 @Serializable data class ShareSpan(val d7: Share = Share())
 @Serializable data class SectionShare(val id: ShareSpan = ShareSpan(), val global: ShareSpan = ShareSpan()) {

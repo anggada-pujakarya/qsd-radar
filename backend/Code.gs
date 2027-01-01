@@ -4,7 +4,7 @@
  * It keeps everything private in your own Google account: the Sheet you edit, and a Drive folder with the data the site shows.
  * The website and the Android app only get what a passcode allows. The crawler signs in with its own key.
  */
-var ENGINE_VERSION = '1.0.0';
+var ENGINE_VERSION = '1.1.0';
 var BRANDS = ['snapdragon', 'qualcomm', 'dragonwing'];
 var SECTIONS = {
   snapdragon: 'Snapdragon', qualcomm: 'Qualcomm', dragonwing: 'Dragonwing', competitors: 'Competitors',
@@ -20,15 +20,15 @@ var TABS = {
   'Social Log': ['Date', 'Brand', 'Channel', 'Account', 'What Was Posted', 'Link', 'Status', 'Notes'],
   'Bulletins': ['ID', 'Week', 'Dates', 'Brand', 'Headline', 'Points', 'Watch Next'],
   'Daily Numbers': ['ID', 'Date', 'Brand', 'Region', 'Mentions', 'Share Of Voice %', 'Good', 'Neutral', 'Bad'],
-  'Events': ['Event', 'Brand', 'Starts', 'Ends', 'Place', 'Certainty', 'Details', 'Details (Indonesian)', 'Details (Chinese)', 'Link', 'Status', 'Notes'],
-  'Upcoming Tech': ['Technology', 'Brand', 'Expected', 'Stage', 'Details', 'Details (Indonesian)', 'Details (Chinese)', 'Link', 'Status', 'Notes'],
-  'Milestones': ['Date', 'Brand', 'Milestone', 'Milestone (Indonesian)', 'Milestone (Chinese)', 'Type', 'Link', 'Status', 'Notes'],
+  'Events': ['Event', 'Brand', 'Starts', 'Ends', 'Place', 'Certainty', 'Details', 'Details (Indonesian)', 'Details (Chinese)', 'Link', 'Status', 'Notes', 'Last Checked'],
+  'Upcoming Tech': ['Technology', 'Brand', 'Expected', 'Stage', 'Details', 'Details (Indonesian)', 'Details (Chinese)', 'Link', 'Status', 'Notes', 'Last Checked'],
+  'Milestones': ['Date', 'Brand', 'Milestone', 'Milestone (Indonesian)', 'Milestone (Chinese)', 'Type', 'Link', 'Status', 'Notes', 'Last Checked'],
   'Devices': ['Device', 'Maker', 'Type', 'Brand', 'Chip Or Solution', 'Sold In Indonesia', 'Launched', 'Price (Rp)', 'Link', 'Status', 'Last Checked', 'Notes'],
   'Online Partners': ['Partner', 'Platform', 'Type', 'What They Sell', 'Link', 'Status', 'Last Checked', 'Notes'],
   'Offline Stores': ['Store', 'Chain', 'Type', 'City', 'Province', 'Address', 'Phone', 'Status', 'Last Checked', 'Notes'],
   'Official Channels': ['Account', 'Brand', 'Country Or Region', 'Platform', 'Link', 'Followers', 'Last Post Seen', 'Activity', 'Official', 'Status', 'Last Checked', 'Notes'],
-  'Partners And Sponsors': ['Name', 'Group', 'Brand', 'Deal', 'Deal (Indonesian)', 'Deal (Chinese)', 'Since', 'Until', 'Link', 'Status', 'Notes'],
-  'Registrations': ['ID', 'Issued', 'Brand', 'Model', 'Type', 'Network', 'Local Content', 'Link', 'Likely Name', 'Likely Chip'],
+  'Partners And Sponsors': ['Name', 'Group', 'Brand', 'Deal', 'Deal (Indonesian)', 'Deal (Chinese)', 'Since', 'Until', 'Link', 'Status', 'Notes', 'Last Checked'],
+  'Registrations': ['ID', 'Issued', 'Brand', 'Model', 'Type', 'Network', 'Local Content', 'Link', 'Likely Name', 'Likely Chip', 'Confidence', 'Reviewed By'],
   'Log': ['When (WIB)', 'What', 'Result', 'Details']
 };
 // Tabs the site reads straight from the Sheet: name -> [tab, section needed]. 'brand' means the row's own brand decides.
@@ -294,8 +294,8 @@ function section(name, me) {
   var data = JSON.parse(getText(file + '.json') || 'null');
   if (data && name === 'signals') {
     var mine = {};
-    read('Registrations').forEach(function (r) { if (r['Likely Name'] || r['Likely Chip']) mine[r.ID] = [r['Likely Name'], r['Likely Chip']]; });
-    data.certs.forEach(function (c) { if (mine[c.id]) { c.name = mine[c.id][0]; c.chip = mine[c.id][1]; } });
+    read('Registrations').forEach(function (r) { if (r['Likely Name'] || r['Likely Chip']) mine[r.ID] = [r['Likely Name'], r['Likely Chip'], r.Confidence, r['Reviewed By']]; });
+    data.certs.forEach(function (c) { if (mine[c.id]) { c.name = mine[c.id][0]; c.chip = mine[c.id][1]; c.sure = mine[c.id][2] || ''; c.by = mine[c.id][3] ? 1 : 0; } });
   }
   if (data && name === 'competitors') data.list.forEach(function (x) { // the head-to-head mood only for brands this person may see
     Object.keys(x.versus || {}).forEach(function (b) { if (me.sections.indexOf(b) < 0) delete x.versus[b]; });

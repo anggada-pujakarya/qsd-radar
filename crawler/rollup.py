@@ -43,7 +43,7 @@ def share_of_voice(st: Store, brand: str) -> dict:
             win = days[max(0, i - 6):i + 1]
             ok = [d for d in win if all(st.daily(region, k, d, basis) is not None for k in keys)]
             s = sum(total(st, region, k, ok, basis) or 0 for k in keys) if len(ok) >= 3 else 0
-            line.append(round(100 * (total(st, region, brand, ok, basis) or 0) / s, 1) if s else None)
+            line.append(round(100 * (total(st, region, brand, ok, basis) or 0) / s, 1) if s >= C.MIN_SHARE else None)
         trend[region] = line
     out["trend"] = trend
     return out
@@ -86,7 +86,7 @@ def kpis(st: Store, brand: str) -> dict:
 
     def extra(now_, before_, covered):
         old = tally(before_, brand)
-        return {"prev_net": old["net"] if covered and old["n"] >= 5 else None, "rumours": sum(1 for a in now_ if a["st"] == "rumour" and a.get("c", a["id"]) == a["id"]), "sources": len({a["h"] for a in now_})}
+        return {"prev_net": old["net"] if covered and old["n"] >= C.MIN_MOOD else None, "rumours": sum(1 for a in now_ if a["st"] == "rumour" and a.get("c", a["id"]) == a["id"]), "sources": len({a["h"] for a in now_})}
 
     for r in C.PLACES:
         days, before = last_days(7), last_days(14)[:7]

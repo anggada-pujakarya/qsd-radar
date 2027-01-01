@@ -50,6 +50,18 @@ export function day(s, o = { day: 'numeric', month: 'short', year: 'numeric' }) 
 }
 export const shortDay = s => day(s, { day: 'numeric', month: 'short' });
 export const stamp = s => (s ? `${day(s)}, ${new Date(s).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit', hour12: false, ...parts })} WIB` : '–');
+/* A percentage or a score needs enough headlines behind it. The same limits stand in crawler/config.py and in the app. */
+export const MIN = { share: 50, mood: 10 };
+export const enough = d => !!d && d.total >= MIN.share;
+export const few = () => html`<span class="chip warn">${t('Insufficient Sample', 'Sampel Belum Cukup', '样本不足')}</span>`;
+export const heads = n => t(`${num(n)} ${n === 1 ? 'headline' : 'headlines'}`, `${num(n)} berita`, `${num(n)} 条新闻`);
+/** Short sentences in one line, with the full stops of each language. */
+export const join = (...parts) => parts.filter(Boolean).map(x => x + t('.', '.', '。')).join(t(' ', ' ', ''));
+export const asof = at => t(`As of ${stamp(at)}`, `Per ${stamp(at)}`, `截至 ${stamp(at)}`);
+/** The dates behind a figure. Mentions use whole days that have ended, sentiment runs up to the last crawl. */
+const wib = (at, back) => new Date(Date.parse(at) + 7 * 36e5 - back * 864e5).toISOString().slice(0, 10);
+export const wholeDays = (at, n) => `${shortDay(wib(at, n))} – ${shortDay(wib(at, 1))}`;
+export const upTo = (at, n) => `${shortDay(wib(at, n))} – ${shortDay(wib(at, 0))}`;
 export const today = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
 export const daysTo = s => Math.round((Date.parse(String(s).slice(0, 10) + 'T00:00:00Z') - Date.parse(today() + 'T00:00:00Z')) / 864e5);
 export function ago(s) {
@@ -65,8 +77,8 @@ const W = {
   Snapdragon: 0, Qualcomm: 0, Dragonwing: 0, All: ['All Brands', 'Semua Merek', '全部品牌'],
   launch: ['Launches', 'Peluncuran', '新品发布'], performance: ['Performance', 'Performa', '性能'], price: ['Prices', 'Harga', '价格'], ai: ['AI', 'AI', '人工智能'], finance: ['Finance', 'Keuangan', '财经'],
   corporate: ['Company', 'Perusahaan', '公司动态'], legal: ['Legal And Trade', 'Hukum Dan Perdagangan', '法律与贸易'], security: ['Security', 'Keamanan', '安全'], sponsorship: ['Sponsorship', 'Sponsor', '赞助'], general: ['General', 'Umum', '综合'],
-  rumour: ['Rumor', 'Rumor', '传闻'], confirmed: ['Confirmed', 'Terkonfirmasi', '已确认'], reported: ['Reported', 'Dilaporkan', '媒体报道'], official: ['Official', 'Resmi', '官方'],
-  Confirmed: ['Confirmed', 'Terkonfirmasi', '已确认'], Expected: ['Expected', 'Perkiraan', '预计'], Announced: ['Announced', 'Sudah Diumumkan', '已公布'], Rumor: ['Rumor', 'Rumor', '传闻'], Research: ['Research', 'Riset', '研究中'],
+  rumour: ['Rumor', 'Rumor', '传闻'], confirmed: ['Reported', 'Dilaporkan', '媒体报道'], reported: ['Reported', 'Dilaporkan', '媒体报道'], official: ['Official', 'Resmi', '官方'],
+  Confirmed: ['Confirmed', 'Terkonfirmasi', '已确认'], Expected: ['Expected', 'Perkiraan', '预计'], Announced: ['Announced', 'Sudah Diumumkan', '已公布'], Rumor: ['Rumor', 'Rumor', '传闻'], High: ['High', 'Tinggi', '高'], Medium: ['Medium', 'Sedang', '中'], Low: ['Low', 'Rendah', '低'], Research: ['Research', 'Riset', '研究中'],
   Active: ['Active', 'Aktif', '活跃'], Slow: ['Slow', 'Jarang', '更新较少'], Inactive: ['Inactive', 'Tidak Aktif', '停更'], 'Not Found': ['Not Found', 'Tidak Ditemukan', '未找到'], Unknown: ['Unknown', 'Belum Diketahui', '未知'], Yes: ['Yes', 'Ya', '是'], No: ['No', 'Tidak', '否'],
   Company: ['Company', 'Perusahaan', '公司'], Technology: ['Technology', 'Teknologi', '技术'], Acquisition: ['Acquisition', 'Akuisisi', '收购'], Product: ['Product', 'Produk', '产品'], Partnership: ['Partnership', 'Kemitraan', '合作'], Community: ['Community', 'Komunitas', '社区'], Legal: ['Legal', 'Hukum', '法律'], Global: ['Global', 'Global', '全球'],
   Smartphone: ['Smartphone', 'Smartphone', '智能手机'], Laptop: ['Laptop', 'Laptop', '笔记本电脑'], Tablet: ['Tablet', 'Tablet', '平板'], 'Wearable And Audio': ['Wearables And Audio', 'Wearable Dan Audio', '穿戴与音频'], 'Router And 5G': ['Routers And 5G', 'Router Dan 5G', '路由器与 5G'], 'Business And Industrial': ['Business And Industrial', 'Bisnis Dan Industri', '商用与工业'],

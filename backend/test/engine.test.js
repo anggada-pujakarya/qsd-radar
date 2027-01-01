@@ -87,6 +87,8 @@ test('the crawler switch works from the app and the Sheet', () => {
 test('your notes on a registration reach the site', () => {
   const g = boot(); push(g); const t = g.ss.getSheetByName('Registrations'); t.getRange(2, 9, 1, 2).setValues([['Redmi 17', 'Snapdragon 4 Gen 4']]); push(g);
   const c = g.post({ action: 'section', name: 'signals', token: g.admin }).data.certs[0]; assert.deepEqual([c.name, c.chip], ['Redmi 17', 'Snapdragon 4 Gen 4']);
+  assert.equal(c.by, 0); t.getRange(1, 11, 1, 2).setValues([['Confidence', 'Reviewed By']]); t.getRange(2, 11, 1, 2).setValues([['Low', 'A Reviewer']]); push(g);
+  const sent = JSON.stringify(g.post({ action: 'section', name: 'signals', token: g.admin })); assert.ok(sent.includes('"sure":"Low"') && sent.includes('"by":1') && !sent.includes('A Reviewer'));
 });
 test('alerts are mailed to the owner unless switched off; info alerts never are', () => {
   const g = boot(), a = l => [{ level: l, title: { en: 'Risk' }, text: 't', url: 'u' }]; push(g, { alerts: a('high') }); assert.equal(g.mails.length, 1); assert.equal(g.mails[0].to, 'owner@example.com'); push(g, { alerts: a('info') }); assert.equal(g.mails.length, 1);

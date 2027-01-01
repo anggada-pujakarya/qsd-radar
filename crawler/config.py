@@ -54,6 +54,8 @@ PEER_QUERY = {
     "intel": '"core ultra" intel', "amd": '"ryzen ai"', "nvidia": "nvidia jetson", "broadcom": "broadcom chip", "arm": '"arm holdings" OR "arm neoverse"',
     "nxp": "nxp semiconductors", "ti": '"texas instruments" processor', "rockchip": "rockchip", "renesas": "renesas",
 }
+# A percentage or a score needs enough headlines behind it. Same limits: portal/core.js (MIN) and the app (Models.kt).
+MIN_SHARE, MIN_MOOD = 50, 10
 # Who each brand is compared with. `basis` says which articles are counted (see rollup.py).
 PEER_GROUPS = {
     "snapdragon": ["mediatek", "exynos", "apple", "tensor", "kirin", "unisoc", "xring"],

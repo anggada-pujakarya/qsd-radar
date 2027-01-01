@@ -86,7 +86,7 @@ fun NewsScreen(state: UiState, vm: AppViewModel, expanded: Boolean) {
     val f = state.filter
     val hits = remember(sec, f) {
         (if (f.region == "asia") sec?.asia?.news else sec?.news).orEmpty().filter { a ->
-            (f.region.isEmpty() || a.r == f.region) && (f.mood == null || a.sn == f.mood) && (f.status.isEmpty() || a.st == f.status) &&
+            (f.region.isEmpty() || a.r == f.region) && (f.mood == null || a.sn == f.mood) && (f.status.isEmpty() || (if (a.st == "confirmed") "reported" else a.st) == f.status) &&
                 (f.query.isBlank() || (a.t + " " + a.s + " " + (a.tt?.en ?: "") + (a.tt?.id ?: "") + (a.tt?.zh ?: "")).contains(f.query.trim(), ignoreCase = true))
         }
     }
@@ -140,7 +140,7 @@ private fun StoryList(state: UiState, vm: AppViewModel, hits: List<Story>, summa
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Dropdown(moodName(f.mood), listOf(null, 1, 0, -1).map { it to moodName(it) }, { vm.setFilter(f.copy(mood = it)) })
                     val all = tr("All Status", "Semua Status", "全部状态")
-                    Dropdown(if (f.status.isEmpty()) all else Words.of(f.status, lang), listOf("" to all) + listOf("confirmed", "reported", "rumour", "official").map { it to Words.of(it, lang) }, { vm.setFilter(f.copy(status = it)) })
+                    Dropdown(if (f.status.isEmpty()) all else Words.of(f.status, lang), listOf("" to all) + listOf("official", "reported", "rumour").map { it to Words.of(it, lang) }, { vm.setFilter(f.copy(status = it)) })
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("${Fmt.num(hits.size, lang)} stories, newest first", "${Fmt.num(hits.size, lang)} berita, terbaru lebih dulu", "共 ${hits.size} 条，按时间倒序"), style = MaterialTheme.typography.bodySmall, color = Ink.Soft)
@@ -191,7 +191,9 @@ private fun Summary(brand: String, s: Section, place: String) {
     list.forEach { r ->
         val k = s.kpi.regions[r]
         SectionCard {
-            SectionTitle(Words.of(r, lang), tr("Last 7 Days", "7 Hari Terakhir", "过去 7 天"))
+            val n = k?.n ?: 0
+            val total = s.sov.of(r).total
+            SectionTitle(Words.of(r, lang), tr("Last 7 days. Sentiment from ${Fmt.num(n, lang)} headlines, share of voice from ${Fmt.num(total, lang)} mentions. A dash means the sample is too small.", "7 hari terakhir. Sentimen dari ${Fmt.num(n, lang)} berita, share of voice dari ${Fmt.num(total, lang)} penyebutan. Tanda strip berarti sampel terlalu sedikit.", "过去 7 天。情绪基于 ${Fmt.num(n, lang)} 条新闻，声量份额基于 ${Fmt.num(total, lang)} 次提及。短横线表示样本过少。"))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf(
                     tr("Mentions", "Penyebutan", "提及次数") to Fmt.num(k?.mentions, lang), tr("Net Sentiment", "Sentimen Bersih", "净情绪值") to Fmt.signed(k?.fair, lang),
@@ -220,14 +222,15 @@ private fun Bars(title: String, x: Share, brand: String) {
         Text(title, style = MaterialTheme.typography.titleSmall, color = Ink.Text)
         if (x.total == 0) Text(tr("Not enough data yet.", "Data belum cukup.", "数据尚不足。"), style = MaterialTheme.typography.bodySmall, color = Ink.Soft)
         else {
-            val rows = x.rows.sortedByDescending { it.share }
-            val top = rows.first().share.coerceAtLeast(0.1)
+            val rows = x.rows.sortedByDescending { it.n }
+            val top = rows.first().n.coerceAtLeast(1)
+            if (!x.enough) Text(tr("Insufficient Sample: ${x.total} mentions. Counts are shown instead of percentages.", "Sampel Belum Cukup: ${x.total} penyebutan. Yang tampil jumlahnya, bukan persentase.", "样本不足：${x.total} 次提及，显示次数而非百分比。"), style = MaterialTheme.typography.bodySmall, color = Ink.Soft)
             rows.forEach { r ->
                 val own = r.k == brand
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(r.name, Modifier.width(108.dp), style = if (own) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodySmall, color = if (own) Ink.Text else Ink.Second)
-                    Box(Modifier.weight(1f)) { Box(Modifier.fillMaxWidth((r.share / top).toFloat().coerceIn(0.01f, 1f)).height(12.dp).clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)).background(if (own) hue(brand) else Ink.Bar)) }
-                    Text(Fmt.pct(r.share, lang), Modifier.width(56.dp), style = MaterialTheme.typography.labelMedium, color = Ink.Text, textAlign = TextAlign.End)
+                    Box(Modifier.weight(1f)) { Box(Modifier.fillMaxWidth((r.n.toFloat() / top).coerceIn(0.01f, 1f)).height(12.dp).clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)).background(if (own) hue(brand) else Ink.Bar)) }
+                    Text(if (x.enough) Fmt.pct(r.share, lang) else Fmt.num(r.n, lang), Modifier.width(56.dp), style = MaterialTheme.typography.labelMedium, color = Ink.Text, textAlign = TextAlign.End)
                 }
             }
         }

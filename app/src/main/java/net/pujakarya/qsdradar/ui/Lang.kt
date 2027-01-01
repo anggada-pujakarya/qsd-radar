@@ -40,7 +40,7 @@ fun languageName(code: String, lang: Lang): String = Locale.forLanguageTag(code)
 /** Fixed words that come from the crawler or the Sheet. */
 object Words {
     private val all = mapOf(
-        "official" to Tri("Official", "Resmi", "官方"), "confirmed" to Tri("Confirmed", "Terkonfirmasi", "已确认"), "reported" to Tri("Reported", "Dilaporkan", "媒体报道"), "rumour" to Tri("Rumor", "Rumor", "传闻"),
+        "official" to Tri("Official", "Resmi", "官方"), "confirmed" to Tri("Reported", "Dilaporkan", "媒体报道"), "reported" to Tri("Reported", "Dilaporkan", "媒体报道"), "rumour" to Tri("Rumor", "Rumor", "传闻"),
         "launch" to Tri("Launches", "Peluncuran", "新品发布"), "performance" to Tri("Performance", "Performa", "性能"), "price" to Tri("Prices", "Harga", "价格"), "ai" to Tri("AI", "AI", "人工智能"),
         "finance" to Tri("Finance", "Keuangan", "财经"), "legal" to Tri("Legal And Trade", "Hukum Dan Dagang", "法律与贸易"), "security" to Tri("Security", "Keamanan", "安全"), "corporate" to Tri("Company", "Perusahaan", "公司"),
         "general" to Tri("General", "Umum", "综合"), "sponsorship" to Tri("Sponsorship", "Sponsor", "赞助"), "id" to Tri("Indonesia", "Indonesia", "印尼"), "global" to Tri("Global", "Global", "全球"), "asia" to Tri("Asia Watch", "Pantauan Asia", "亚洲观察"),

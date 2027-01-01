@@ -20,7 +20,7 @@ MONTHS = {"en": "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(), "id":
 T = {  # English, Indonesian, Chinese
     "report": ("Weekly Report", "Laporan Pekanan", "每周报告"), "bulletin": ("The Week In Short", "Ringkasan Pekan Ini", "本周概要"), "watch": ("Watch Next", "Pantau Berikutnya", "后续关注"),
     "men": ("Mentions", "Penyebutan", "提及次数"), "net": ("Net Sentiment", "Sentimen Bersih", "净情绪值"), "rum": ("Rumors", "Rumor", "传闻"), "media": ("Media", "Media", "媒体数"), "more": ("More Stories", "Berita Lainnya", "更多新闻"),
-    "prev": ("last week", "pekan lalu", "上周"), "sov": ("Share Of Voice, Estimate", "Share Of Voice, Perkiraan", "声量份额（估算）"), "nosov": ("Not enough data yet.", "Data belum cukup.", "数据尚不足。"),
+    "prev": ("last week", "pekan lalu", "上周"), "sov": ("Share Of Voice, Estimate", "Share Of Voice, Perkiraan", "声量份额（估算）"), "few": ("Insufficient sample: {n} mentions. Counts shown, no percentages.", "Sampel belum cukup: {n} penyebutan. Yang tampil jumlah, bukan persentase.", "样本不足：{n} 次提及，仅显示次数。"), "of": ("{n} mentions in total, {d} days", "Total {n} penyebutan, {d} hari", "共 {n} 次提及，{d} 天"), "from": ("headlines: {n}", "berita: {n}", "新闻数：{n}"), "st_official": ("Official", "Resmi", "官方"), "st_rumour": ("Rumor", "Rumor", "传闻"), "st_reported": ("Reported", "Dilaporkan", "媒体报道"), "nosov": ("Not enough data yet.", "Data belum cukup.", "数据尚不足。"),
     "mood": ("Sentiment Of Headlines", "Sentimen Berita", "新闻情绪"), "good": ("Good", "Positif", "正面"), "neu": ("Neutral", "Netral", "中性"), "bad": ("Bad", "Negatif", "负面"),
     "top": ("Stories That Matter", "Berita Yang Penting", "重点新闻"), "why": ("Why It Matters", "Mengapa Ini Penting", "为何重要"), "official": ("Official Posts And Videos", "Pos Dan Video Resmi", "官方文章与视频"),
     "rivals": ("Competitor Moves", "Langkah Pesaing", "竞品动向"), "next": ("Next Dates", "Agenda Berikutnya", "近期日程"), "none": ("Nothing to report this week.", "Tidak ada untuk pekan ini.", "本周暂无内容。"),
@@ -78,8 +78,9 @@ def bars(d: dict, brand: str, i: int) -> str:
     if not d["total"]:
         return f'<p class="s">{T["nosov"][i]}</p>'
     rows = sorted(d["rows"], key=lambda r: -r["n"])
-    top = max(r["share"] for r in rows) or 1
-    return "".join(f'<div class="bar{" own" if r["k"] == brand else ""}"><span>{e(r["name"])}</span><i style="width:{max(1, 100 * r["share"] / top):.1f}%"></i><b>{n(float(r["share"]), i=i)}%</b></div>' for r in rows)
+    ok, top = d["total"] >= C.MIN_SHARE, max(r["n"] for r in rows) or 1
+    size = T["of" if ok else "few"][i].format(n=n(d["total"], i=i), d=d["days"])
+    return "".join(f'<div class="bar{" own" if r["k"] == brand else ""}"><span>{e(r["name"])}</span><i style="width:{max(1, 100 * r["n"] / top):.1f}%"></i><b>{n(float(r["share"]), i=i) + "%" if ok else n(r["n"], i=i)}</b></div>' for r in rows) + f'<p class="s">{size}</p>'
 
 
 def mood(k: dict, i: int) -> str:
@@ -99,7 +100,7 @@ def story(a: dict, i: int, why: bool = True) -> str:
     title = (a.get("tt") or {}).get(lang)
     note = f'<p class="why"><b>{T["why"][i]}</b> {e(a["why"].get(lang) or a["why"].get("en"))}</p>' if why and a.get("why") else ""
     label = T["good" if a.get("sn", 0) > 0 else "bad" if a.get("sn", 0) < 0 else "neu"][i]
-    return f'<div class="st">{link(a["u"], title or a["t"])}{note}<small><i class="dot" style="background:{dot}"></i>{label} · {e(a["s"])} · {nice(a["d"], i)}</small></div>'
+    return f'<div class="st">{link(a["u"], title or a["t"])}{note}<small><i class="dot" style="background:{dot}"></i>{label} · {T.get("st_" + a.get("st", ""), T["st_reported"])[i]} · {e(a["s"])} · {nice(a["d"], i)}</small></div>'
 
 
 def head(brand: str, week: dict, i: int) -> str:
@@ -122,7 +123,7 @@ def brand_pages(p: dict, rivals: dict, events: list, week: dict, i: int) -> str:
         k = p["kpi"]["regions"][r]
         before = n(k["before"], i=i) if k["before"] is not None else ""
         last = n(k["prev_net"], True, i) if k["prev_net"] is not None else ""
-        return (f'<p class="place">{PLACE[r][i]}</p><div class="figs">{fig(n(k["mentions"], i=i), T["men"][i], before)}{fig(n(k["net"], True, i) if k["n"] > 2 else "–", T["net"][i], last)}'
+        return (f'<p class="place">{PLACE[r][i]}</p><div class="figs">{fig(n(k["mentions"], i=i), T["men"][i], before)}{fig(n(k["net"], True, i) if k["n"] >= C.MIN_MOOD else "–", f'{T["net"][i]}<br>{T["from"][i].format(n=n(k["n"], i=i))}', last)}'
                 f'{fig(n(k["rumours"], i=i), T["rum"][i])}{fig(n(k["sources"], i=i), T["media"][i])}</div>')
 
     def words(r: str) -> str:
@@ -156,7 +157,7 @@ def cover(pay: dict, week: dict, i: int) -> str:
 
         def place(r: str) -> str:
             k, x = p["kpi"]["regions"][r], p["places"][r]["bulletin"]["text"][lang]
-            net = n(k["net"], True, i) if k["n"] > 2 else "–"
+            net = n(k["net"], True, i) if k["n"] >= C.MIN_MOOD else "–"
             return (f'<h3>{PLACE[r][i]}</h3><p class="s">{T["men"][i]} <b>{n(k["mentions"], i=i)}</b> · {T["net"][i]} <b>{net}</b></p><p class="lead" style="font-size:12.5px;margin-top:1mm">{e(x["headline"])}</p>'
                     f'<ul class="pts">{"".join(f"<li>{e(q)}</li>" for q in x["points"][:3])}</ul>{mood(k, i)}')
         out.append(f'<div style="border-left:1.6mm solid {HUE[b]};padding:0 0 0 5mm;margin:5mm 0 3mm;--c:{HUE[b]}"><p style="font-weight:750;font-size:15px;color:{HUE[b]};margin-bottom:1.5mm">{C.BRAND_NAMES[b]}</p>{side(place)}</div>')

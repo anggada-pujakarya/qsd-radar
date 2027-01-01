@@ -4,7 +4,7 @@ import unittest
 from datetime import datetime, timedelta
 from unittest import mock
 
-from crawler import ai, bulletin, classify as K, config as C, fetch as F, main as crawl, rollup as R
+from crawler import ai, bulletin, classify as K, config as C, fetch as F, main as crawl, report, rollup as R
 from crawler.sentiment import score
 from crawler.store import Store, iso, language_of, now, pack, unpack
 
@@ -178,6 +178,19 @@ class Counting(unittest.TestCase):
         rows = R.share_of_voice(st, "snapdragon")["id"]["d7"]
         self.assertEqual((rows["days"], rows["total"]), (7, 560))
         self.assertAlmostEqual(sum(x["share"] for x in rows["rows"]), 100, delta=.5)
+
+    def test_small_samples_give_no_percentage(self):
+        small = {"total": 21, "days": 7, "rows": [{"k": "dragonwing", "name": "Dragonwing", "n": 3, "share": 14.3}, {"k": "nvidia", "name": "NVIDIA", "n": 18, "share": 85.7}]}
+        self.assertNotIn("%</b>", report.bars(small, "dragonwing", 0))
+        self.assertIn("Insufficient sample", report.bars(small, "dragonwing", 0))
+        self.assertIn("14.3%", report.bars({**small, "total": 60}, "dragonwing", 0))
+
+    def test_every_program_uses_the_same_limits(self):
+        root = pathlib.Path(__file__).resolve().parents[2]
+        self.assertIn(f"share: {C.MIN_SHARE}, mood: {C.MIN_MOOD}", (root / "portal/core.js").read_text(encoding="utf-8"))
+        models = (root / "app/src/main/java/net/pujakarya/qsdradar/data/Models.kt").read_text(encoding="utf-8")
+        self.assertIn(f"MIN_SHARE = {C.MIN_SHARE}\n", models)
+        self.assertIn(f"MIN_MOOD = {C.MIN_MOOD}\n", models)
 
     def test_a_day_counts_only_when_every_name_was_counted(self):
         st = Store()

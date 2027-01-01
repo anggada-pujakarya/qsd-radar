@@ -42,12 +42,12 @@ def template(p: dict, r: str) -> dict:
             if pct:
                 chg = tuple(CHANGE[i].format(p=figure(abs(pct), i), dir=(MORE if pct > 0 else LESS)[i]) for i in range(3))
         put(MENTIONS, name=name, n=k["mentions"], chg=chg)
-    if k["n"] >= ENOUGH:
+    if k["n"] >= C.MIN_MOOD:
         put(SENTIMENT, tone=TONE["up" if k["net"] > 8 else "down" if k["net"] < -8 else "flat"], pos=k["pos"], neg=k["neg"], neu=k["neu"])
     else:
         put(QUIET, name=name)
     s = p["sov"][r]["d7"]
-    if s["total"]:
+    if s["total"] >= C.MIN_SHARE:
         put(SHARE, v=float(s["rows"][0]["share"]), n=len(C.PEER_GROUPS[p["brand"]]))
     if k["rumours"] >= 3:
         put(RUMOURS, n=k["rumours"])

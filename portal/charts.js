@@ -1,5 +1,5 @@
 // Charts drawn as plain SVG at their real width, so text never stretches. Data stays readable without color: every chart has labels and a table.
-import { t, html, word, num, pct, shortDay, mood, NAME, HUE, BRANDS, said } from './core.js';
+import { t, html, word, num, pct, shortDay, mood, NAME, HUE, BRANDS, said, MIN, enough, few, heads } from './core.js';
 
 const GOOD = '#0B8F7D', BAD = '#D9730D', REST = '#A9B6CB', GRID = '#E3EAF4';
 const plots = new Map();
@@ -32,10 +32,10 @@ const key = (color, text, dash) => html`<span class="key"><i style="${dash ? `ba
 /** Share of voice: the brand in its color, everyone else in one quiet gray. */
 export function shareBars(d, brand) {
   if (!d || !d.total) return html`<p class="empty">${t('Not enough data yet. This fills in as the radar runs.', 'Data belum cukup. Bagian ini terisi seiring radar berjalan.', '数据尚不足，随着雷达运行将逐步补全。')}</p>`;
-  const rows = [...d.rows].sort((a, b) => b.n - a.n), top = Math.max(...rows.map(r => r.share));
-  return html`<div class="hbars">${rows.map(r => html`<div class="hbar ${r.k === brand ? 'own' : ''}" data-tip="${r.name}: ${num(r.n)} ${t('mentions', 'penyebutan', '次提及')}">
-    <span class="hname">${r.name}</span><span class="htrack"><i style="width:${Math.max(0.8, 100 * r.share / top)}%;background:${r.k === brand ? HUE[brand] : REST}"></i></span><b>${pct(r.share)}</b></div>`)}</div>
-    <p class="note">${t(`${num(d.total)} mentions over ${d.days} days`, `${num(d.total)} penyebutan dalam ${d.days} hari`, `${d.days} 天内共 ${num(d.total)} 次提及`)}${d.capped ? t('. Busy days are capped at 100 per name.', '. Hari yang sangat ramai dibatasi 100 per nama.', '。高峰日每个名称上限为 100 次。') : ''}</p>`;
+  const rows = [...d.rows].sort((a, b) => b.n - a.n), ok = enough(d), top = Math.max(...rows.map(r => r.n));
+  return html`${ok ? '' : html`<p class="note under-min">${few()} ${t(`Below ${MIN.share} mentions in total, so counts are shown instead of percentages.`, `Total di bawah ${MIN.share} penyebutan, jadi yang tampil jumlahnya, bukan persentase.`, `提及总数不足 ${MIN.share} 次，因此显示次数而非百分比。`)}</p>`}<div class="hbars">${rows.map(r => html`<div class="hbar ${r.k === brand ? 'own' : ''}" data-tip="${r.name}: ${num(r.n)} ${t('mentions', 'penyebutan', '次提及')}">
+    <span class="hname">${r.name}</span><span class="htrack"><i style="width:${Math.max(0.8, 100 * r.n / top)}%;background:${r.k === brand ? HUE[brand] : REST}"></i></span><b>${ok ? pct(r.share) : num(r.n)}</b></div>`)}</div>
+    <p class="note">${t(`${num(d.total)} mentions over ${d.days} days`, `${num(d.total)} penyebutan dalam ${d.days} hari`, `${d.days} 天内共 ${num(d.total)} 次提及`)}${d.days < d.of ? t(` (of ${d.of} planned)`, ` (dari ${d.of} hari)`, `（应为 ${d.of} 天）`) : ''}${d.capped ? t('. Busy days are capped at 100 per name.', '. Hari yang sangat ramai dibatasi 100 per nama.', '。高峰日每个名称上限为 100 次。') : ''}</p>`;
 }
 
 /** 30-day share of voice: Indonesia, global (every other country), or both. */
@@ -87,7 +87,8 @@ export function moodColumns(s, place) {
     return o;
   };
   const rows = s.days.map((d, i) => [shortDay(d), pos[i], neg[i], neu[i]]).filter(r => r[1] + r[2] + r[3]).reverse();
-  return html`<div class="keys">${key(GOOD, mood(1))}${key(BAD, mood(-1))}<span class="key soft">${t('Neutral headlines are not drawn', 'Berita netral tidak digambar', '中性新闻未绘制')}</span></div>${plot(200, draw, t('Good and bad headlines per day', 'Berita positif dan negatif per hari', '每日正面与负面新闻'))}${table([t('Day', 'Hari', '日期'), mood(1), mood(-1), mood(0)], rows)}`;
+  const sum = pos.concat(neg, neu).reduce((a, b) => a + b, 0);
+  return html`<div class="keys">${key(GOOD, mood(1))}${key(BAD, mood(-1))}<span class="key soft">${t('Neutral headlines are not drawn', 'Berita netral tidak digambar', '中性新闻未绘制')}</span></div>${plot(200, draw, t('Good and bad headlines per day', 'Berita positif dan negatif per hari', '每日正面与负面新闻'))}${table([t('Day', 'Hari', '日期'), mood(1), mood(-1), mood(0)], rows)}<p class="note">${sum < MIN.mood ? few() : ''} ${t(`${heads(sum)} in this chart`, `${heads(sum)} di grafik ini`, `本图共 ${heads(sum)}`)}</p>`;
 }
 
 /** One bar split into good, neutral and bad, with the counts written out. */
@@ -101,11 +102,11 @@ export function moodBar(x, slim) {
 /** Front page: each brand's share in Indonesia next to its global share. */
 export function shareCompare(homes) {
   const rows = BRANDS.filter(b => homes[b]).map(b => ({ b, id: homes[b].sov.id, gl: homes[b].sov.global }));
-  const val = d => (d && d.total ? d.rows[0].share : null), all = rows.flatMap(r => [val(r.id), val(r.gl)]).filter(v => v !== null), top = Math.max(10, ...all);
-  const line = (label, v, c, soft) => html`<div class="cmpline" data-tip="${label}: ${pct(v)}"><span>${label}</span><span class="htrack"><i style="width:${v === null ? 0 : Math.max(0.8, 100 * v / top)}%;background:${c};opacity:${soft ? 0.45 : 1}"></i></span><b>${pct(v)}</b></div>`;
-  return html`<div class="cmp">${rows.map(r => html`<div><h4><i class="dot" style="background:${HUE[r.b]}"></i>${NAME[r.b]}</h4>${val(r.id) === null && val(r.gl) === null
+  const val = d => (enough(d) ? d.rows[0].share : null), size = d => (enough(d) ? t(`of ${num(d.total)} mentions`, `dari ${num(d.total)} penyebutan`, `共 ${num(d.total)} 次提及`) : d && d.total ? t(`only ${num(d.total)} mentions`, `hanya ${num(d.total)} penyebutan`, `仅 ${num(d.total)} 次提及`) : t('no count yet', 'belum ada hitungan', '暂无统计')), all = rows.flatMap(r => [val(r.id), val(r.gl)]).filter(v => v !== null), top = Math.max(10, ...all);
+  const line = (label, v, c, d, soft) => html`<div class="cmpline" data-tip="${label}: ${pct(v)} ${size(d)}"><span>${label}</span><span class="htrack"><i style="width:${v === null ? 0 : Math.max(0.8, 100 * v / top)}%;background:${c};opacity:${soft ? 0.45 : 1}"></i></span><b>${pct(v)}</b><small>${v === null ? few() : ''} ${size(d)}</small></div>`;
+  return html`<div class="cmp">${rows.map(r => html`<div><h4><i class="dot" style="background:${HUE[r.b]}"></i>${NAME[r.b]}</h4>${!(r.id && r.id.total) && !(r.gl && r.gl.total)
     ? html`<p class="empty small">${t('Counting started on the first day of this radar. The first full figures come after a week.', 'Penghitungan dimulai sejak hari pertama radar ini. Angka lengkap tersedia setelah satu pekan.', '统计从雷达首日开始，一周后显示完整数据。')}</p>`
-    : html`${line(word('Indonesia'), val(r.id), HUE[r.b])}${line(word('Global'), val(r.gl), HUE[r.b], true)}`}</div>`)}</div>`;
+    : html`${line(word('Indonesia'), val(r.id), HUE[r.b], r.id)}${line(word('Global'), val(r.gl), HUE[r.b], r.gl, true)}`}</div>`)}</div>`;
 }
 
 /** The radar: every dot is a story from the last 7 days. Closer to the middle is newer, larger is covered by more media. Filled is Indonesia, a ring is another country. */
